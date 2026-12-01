@@ -98,6 +98,8 @@ export default function ProcurementBatchFormPage({ basePath = '/admin' }) {
     project_id: '', site_id: '', task_id: '', subtask_id: '', vendor_id: '', source_contractor_id: '',
     // Several tasks at once ([] = all tasks of the project / site).
     task_ids: [],
+    // Subtasks of those tasks, as "taskId:subtaskId" ([] = all their subtasks).
+    subtask_ids: [],
   });
   const [header, setHeader] = useState({
     required_date: '', priority: 'medium', notes: '',
@@ -211,19 +213,45 @@ export default function ProcurementBatchFormPage({ basePath = '/admin' }) {
     const all = tasksOf(defaults);
     return defaults.task_ids.length ? all.filter((t) => defaults.task_ids.includes(String(t.id))) : all;
   };
-  /** One new line per chosen task, each already linked to its task. */
-  const addLinesForTasks = () => {
+  /** Every subtask of the chosen tasks, as "taskId:subtaskId" options. */
+  const subtaskOptions = () => {
     const tasks = chosenTasks();
-    if (!tasks.length) return;
+    return tasks.flatMap((t) => (t.subtasks || []).map((st) => ({
+      value: `${t.id}:${st.id}`,
+      label: tasks.length > 1 ? `${t.name} › ${st.name}` : st.name,
+    })));
+  };
+  /**
+   * The lines to add: per chosen task, one per chosen subtask ("All subtasks" = each of
+   * its subtasks); a task without subtasks gets one line for the task itself.
+   */
+  const linesToAdd = () => chosenTasks().flatMap((t) => {
+    const subs = t.subtasks || [];
+    if (!subs.length) return [{ task_id: String(t.id), subtask_id: '' }];
+    const picked = defaults.subtask_ids.length
+      ? subs.filter((st) => defaults.subtask_ids.includes(`${t.id}:${st.id}`))
+      : subs;
+    return picked.map((st) => ({ task_id: String(t.id), subtask_id: String(st.id) }));
+  });
+  const addLinesForTasks = () => {
+    const links = linesToAdd();
+    if (!links.length) return;
     setRows((list) => {
       // An untouched first line is replaced rather than left empty.
       const keep = list.filter((r) => r.material_id || r.tool_id || r.quantity);
-      return [...keep, ...tasks.map((t) => newRow({ ...defaults, task_id: String(t.id), subtask_id: '' }))];
+      return [...keep, ...links.map((l) => newRow({ ...defaults, ...l }))];
     });
   };
   const setTaskIds = (ids) => setDefaults((d) => ({
-    ...d, task_ids: ids, task_id: ids.length === 1 ? ids[0] : '', subtask_id: '',
+    ...d, task_ids: ids, task_id: ids.length === 1 ? ids[0] : '', subtask_id: '', subtask_ids: [],
   }));
+  const setSubtaskIds = (ids) => setDefaults((d) => {
+    if (ids.length === 1) {
+      const [taskId, subId] = ids[0].split(':');
+      return { ...d, subtask_ids: ids, task_id: taskId, subtask_id: subId };
+    }
+    return { ...d, subtask_ids: ids, task_id: d.task_ids.length === 1 ? d.task_ids[0] : '', subtask_id: '' };
+  });
   const duplicateRow = (row) => setRows((list) => {
     const i = list.findIndex((r) => r.key === row.key);
     rowSeq += 1;
@@ -236,8 +264,8 @@ export default function ProcurementBatchFormPage({ basePath = '/admin' }) {
     const value = e.target.value;
     setDefaults((d) => {
       const next = { ...d, [field]: value };
-      if (field === 'project_id') { next.site_id = ''; next.task_id = ''; next.subtask_id = ''; next.task_ids = []; }
-      if (field === 'site_id') { next.task_id = ''; next.subtask_id = ''; next.task_ids = []; }
+      if (field === 'project_id') { next.site_id = ''; next.task_id = ''; next.subtask_id = ''; next.task_ids = []; next.subtask_ids = []; }
+      if (field === 'site_id') { next.task_id = ''; next.subtask_id = ''; next.task_ids = []; next.subtask_ids = []; }
       if (field === 'task_id') next.subtask_id = '';
       return next;
     });
@@ -521,8 +549,14 @@ export default function ProcurementBatchFormPage({ basePath = '/admin' }) {
                   value={defaults.task_ids} onChange={setTaskIds}
                   options={tasksOf(defaults).map((t) => ({ value: String(t.id), label: t.name }))} />
               </div>
-              <SelectField label="Subtask" value={defaults.subtask_id} onChange={setDefault('subtask_id')} disabled={!defaults.task_id}
-                placeholder="Main task" options={subtasksOf(defaults).map((s) => ({ value: String(s.id), label: s.name }))} />
+              <div>
+                <span className="mb-1.5 block text-sm font-medium text-ink">Subtasks</span>
+                <MultiCheckSelect label="Subtasks" allLabel="All subtasks" noun="subtasks" className="[&>button]:h-11 [&>button]:rounded-xl"
+                  disabled={!defaults.project_id || subtaskOptions().length === 0}
+                  placeholder={!defaults.project_id ? 'Select project first' : (subtaskOptions().length ? 'All subtasks' : 'No subtasks')}
+                  value={defaults.subtask_ids} onChange={setSubtaskIds}
+                  options={subtaskOptions()} />
+              </div>
             </div>
           )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -540,7 +574,7 @@ export default function ProcurementBatchFormPage({ basePath = '/admin' }) {
             {hasLinks(flow) && defaults.project_id && tasksOf(defaults).length > 0 && (
               <Button type="button" size="sm" onClick={addLinesForTasks}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                Add a line for {defaults.task_ids.length ? `each selected task (${defaults.task_ids.length})` : `every task (${tasksOf(defaults).length})`}
+                Add {linesToAdd().length} line{linesToAdd().length === 1 ? '' : 's'} for the chosen tasks / subtasks
               </Button>
             )}
             {hasLinks(flow) && (
