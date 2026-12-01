@@ -173,7 +173,7 @@ function calcPlan(t) {
   const toolTotal = (t.tools || []).reduce((sum, tl) => sum + machineLineTotal(tl), 0);
   const labourTotal = (t.labour || []).reduce((sum, l) => {
     const days = Number(l.workingDays ?? t.durationDays ?? 0);
-    return sum + Number(l.workerCount ?? 1) * Number(l.dailyWage ?? 0) * days + Number(l.transportCost || 0);
+    return sum + Number(l.dailyWage ?? 0) * days + Number(l.transportCost || 0);
   }, 0);
   const miscTotal = (t.misc || []).reduce((sum, mc) => sum + Number(mc.amount || 0), 0);
   const transportOf = (rows) => (rows || []).reduce((sum, r) => sum + Number(r.transportCost || 0), 0);
@@ -213,7 +213,7 @@ function toFormPlan(src, fallbackStart, fallbackEnd) {
         skillTrade: l.skillTrade || l.skill_trade || '',
         startDate: lStart,
         endDate: lEnd,
-        workerCount: Math.max(1, Number(l.workerCount ?? l.worker_count ?? 1) || 1),
+        workerCount: 1,
         dailyWage: isCompany ? 0 : Number(l.dailyWage ?? l.daily_wage ?? 0),
         workingDays: Number(l.workingDays ?? l.working_days ?? calcWorkingDays(lStart, lEnd)),
         transportCost: Number(l.transportCost ?? l.transport_cost ?? 0),
@@ -379,7 +379,7 @@ export default function ProjectFormPage({ mode = 'create' }) {
               skillTrade: l.person_trade || l.skill_trade || l.skillTrade || '',
               startDate: lStart,
               endDate: lEnd,
-              workerCount: Math.max(1, Number(l.workerCount ?? l.worker_count ?? 1) || 1),
+              workerCount: 1,
               dailyWage: wage,
               workingDays: days,
               transportCost: Number(l.transportCost ?? l.transport_cost ?? 0),
@@ -429,7 +429,7 @@ export default function ProjectFormPage({ mode = 'create' }) {
             labour: (p.labour || []).map((l) => ({
               labourName: l.labourName || l.labour_name || '',
               labourType: l.labourType || l.labour_type || 'Mason',
-              workerCount: Number(l.workerCount ?? l.worker_count ?? 1),
+              workerCount: 1,
               dailyWage: Number(l.dailyWage ?? l.daily_wage ?? 0),
               workingDays: Math.round(Number(p.durationMonths || 1) * 25),
             })),
@@ -848,7 +848,6 @@ export default function ProjectFormPage({ mode = 'create' }) {
                                   <thead className="border-b border-line bg-canvas-subtle text-ink-subtle font-semibold uppercase text-[11px]">
                                     <tr>
                                       <th className="p-2.5 min-w-[180px]">Role / Category</th>
-                                      <th className="p-2.5 w-28 text-right">Workers</th>
                                       <th className="p-2.5 w-28 text-right">Working Days</th>
                                       <th className="p-2.5 w-32 text-right">Daily Wage (₹)</th>
                                       <th className="p-2.5 w-32 text-right" title="Estimated cost of transferring this labour to the site">Internal Transfer (₹)</th>
@@ -859,10 +858,9 @@ export default function ProjectFormPage({ mode = 'create' }) {
                                   </thead>
                                   <tbody className="divide-y divide-line">
                                     {t.labour.map((l, lIdx) => {
-                                      const wc = Number(l.workerCount || 1);
                                       const wd = Number(l.workingDays || 0);
                                       const dw = Number(l.dailyWage || 0);
-                                      const lineTotal = wc * wd * dw + Number(l.transportCost || 0);
+                                      const lineTotal = wd * dw + Number(l.transportCost || 0);
 
                                       return (
                                         <tr key={lIdx} className="hover:bg-canvas-subtle/50 transition-colors">
@@ -879,22 +877,6 @@ export default function ProjectFormPage({ mode = 'create' }) {
                                               }
                                               placeholder="e.g. Mason, Helper, Carpenter"
                                               className="w-full rounded-lg border border-line bg-white p-1.5 text-xs text-ink focus:border-brand-500 focus:outline-none"
-                                            />
-                                          </td>
-
-                                          <td className="p-2 text-right">
-                                            <input
-                                              type="number"
-                                              min="1"
-                                              value={l.workerCount || 1}
-                                              onChange={(e) =>
-                                                updateTask(t.tempId, (task) => {
-                                                  const copy = [...task.labour];
-                                                  copy[lIdx] = { ...copy[lIdx], workerCount: Math.max(1, Number(e.target.value) || 1) };
-                                                  return { ...task, labour: copy };
-                                                })
-                                              }
-                                              className="w-full text-right rounded-lg border border-line p-1.5 text-xs text-ink focus:border-brand-500 focus:outline-none"
                                             />
                                           </td>
 
@@ -1229,7 +1211,6 @@ export default function ProjectFormPage({ mode = 'create' }) {
         const dw = isCompany ? 0 : Number(l.dailyWage || 0);
         const wd = Number(l.workingDays || calcWorkingDays(l.startDate, l.endDate));
         const transfer = Number(l.transportCost || 0);
-        const wc = Math.max(1, Number(l.workerCount ?? 1) || 1);
         return {
           workerId: l.workerId || null,
           worker_id: l.workerId || null,
@@ -1244,16 +1225,16 @@ export default function ProjectFormPage({ mode = 'create' }) {
           start_date: l.startDate || null,
           endDate: l.endDate || null,
           end_date: l.endDate || null,
-          workerCount: wc,
-          worker_count: wc,
+          workerCount: 1,
+          worker_count: 1,
           dailyWage: dw,
           daily_wage: dw,
           workingDays: wd,
           working_days: wd,
           transportCost: transfer,
           transport_cost: transfer,
-          totalCost: (isCompany ? 0 : wc * dw * wd) + transfer,
-          total_cost: (isCompany ? 0 : wc * dw * wd) + transfer,
+          totalCost: (isCompany ? 0 : dw * wd) + transfer,
+          total_cost: (isCompany ? 0 : dw * wd) + transfer,
           remarks: (l.remarks || '').trim() || null,
         };
       }),
