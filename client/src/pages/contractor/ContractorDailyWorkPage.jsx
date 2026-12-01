@@ -46,7 +46,7 @@ import DailyWorkDetailModal from '../../components/dailyWork/DailyWorkDetailModa
 import { formatDate, formatNumber, formatCurrency } from '../../utils/format';
 import { isLitreUnit, litresFor, formatLitres } from '../../utils/liquidUnits';
 import SearchableSelect from '../../components/ui/SearchableSelect';
-import { AREA_UNIT_OPTIONS, DEFAULT_AREA_UNIT } from '../../utils/areaUnits';
+import { AREA_UNIT_OPTIONS, DEFAULT_AREA_UNIT, parseAreaFromName } from '../../utils/areaUnits';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -146,8 +146,15 @@ export default function ContractorDailyWorkPage({ workspace = 'contractor' }) {
   const [taskArea, setTaskArea] = useState(null);
   const [areaDone, setAreaDone] = useState('');
   // No total area on the task / subtask yet: the first log sets it.
-  const [totalArea, setTotalArea] = useState('');
-  const [areaUnit, setAreaUnit] = useState(DEFAULT_AREA_UNIT);
+  const [typedTotal, setTotalArea] = useState('');
+  const [typedUnit, setAreaUnit] = useState(DEFAULT_AREA_UNIT);
+  // The chosen Area's name carries its size (e.g. "1521 Sqm"): that is the total, nothing to type.
+  const areaFromName = useMemo(() => {
+    const a = projectAreas.find((x) => String(x.id) === String(areaId));
+    return a ? parseAreaFromName(a.name) : null;
+  }, [projectAreas, areaId]);
+  const totalArea = areaFromName ? String(areaFromName.value) : typedTotal;
+  const areaUnit = areaFromName ? areaFromName.unit : typedUnit;
   const loadTaskArea = useCallback(() => {
     if (!taskId) { setTaskArea(null); return; }
     dailyWorkApi.taskArea(taskId, subtaskId || undefined).then(setTaskArea).catch(() => setTaskArea(null));
@@ -1229,7 +1236,7 @@ export default function ContractorDailyWorkPage({ workspace = 'contractor' }) {
                     />
                   </div>
 
-                  {taskId && !taskArea && (
+                  {taskId && !taskArea && !areaFromName && (
                     <div>
                       <label className="block text-xs font-medium text-ink mb-1.5">
                         Total area of this {subtaskId ? 'subtask' : 'task'} <span className="text-rose-500">*</span>
@@ -1239,13 +1246,13 @@ export default function ContractorDailyWorkPage({ workspace = 'contractor' }) {
                           type="number"
                           min="0"
                           step="any"
-                          value={totalArea}
+                          value={typedTotal}
                           onChange={(e) => setTotalArea(e.target.value)}
                           placeholder="e.g. 1200"
                           className="w-full rounded-lg border border-line bg-white px-3 py-2 text-xs text-ink focus:border-brand-500 focus:outline-hidden"
                         />
                         <select
-                          value={areaUnit}
+                          value={typedUnit}
                           onChange={(e) => setAreaUnit(e.target.value)}
                           className="rounded-lg border border-line bg-white px-2 py-2 text-xs text-ink focus:border-brand-500 focus:outline-hidden"
                         >
@@ -1275,6 +1282,11 @@ export default function ContractorDailyWorkPage({ workspace = 'contractor' }) {
                         <p className={`mt-1 text-[11px] ${Number(areaDone) > taskArea.remaining ? 'text-red-600 font-semibold' : 'text-ink-subtle'}`}>
                           Total {formatNumber(taskArea.total)} {taskArea.unit} · done {formatNumber(taskArea.done)} · left {formatNumber(taskArea.remaining)}
                           {Number(areaDone) > taskArea.remaining ? ' - more than what is left' : ''}
+                        </p>
+                      )}
+                      {!taskArea && areaFromName && (
+                        <p className="mt-1 text-[11px] text-ink-subtle">
+                          Total area {formatNumber(areaFromName.value)} {AREA_UNIT_OPTIONS.find((u) => u.value === areaFromName.unit)?.short || areaFromName.unit} - from the Area chosen above
                         </p>
                       )}
                     </div>

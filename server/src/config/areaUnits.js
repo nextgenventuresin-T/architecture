@@ -57,4 +57,23 @@ function normaliseArea(payload) {
 }
 
 module.exports.areaRules = areaRules;
+
+/**
+ * Size written in an area's name, e.g. "1521 Sqm" -> { value: 1521, unit: 'sqm' }.
+ * Only a number followed by a unit counts ("Floor 1" is not a size); null otherwise. Keep in sync with client/src/utils/areaUnits.js.
+ */
+function parseAreaFromName(name) {
+  const m = String(name || '').match(/(\d[\d,]*(?:\.\d+)?)\s*(sq\.?\s*f(?:ee|oo)?t|sq\.?\s*m(?:t|tr|etres?|eters?)?|sft|sqm|rft|rmt|r\.?\s*ft|r\.?\s*m(?:t|tr)?)(?![a-z])/i);
+  if (!m) return null;
+  const value = Number(m[1].replace(/,/g, ''));
+  if (!(value > 0)) return null;
+  const u = (m[2] || '').toLowerCase().replace(/[\s.]/g, '');
+  let unit = 'sqft';
+  if (/^sq?m/.test(u) || u.startsWith('sqm')) unit = 'sqm';
+  else if (u.startsWith('rf')) unit = 'rft';
+  else if (u.startsWith('rm')) unit = 'rmt';
+  return { value, unit };
+}
+
 module.exports.normaliseArea = normaliseArea;
+module.exports.parseAreaFromName = parseAreaFromName;

@@ -27,7 +27,7 @@ async function engineerSites(hrScope) {
 }
 const { resolveSubtask, subtaskIdFrom } = require('./subtaskLink');
 const { isLiquidMaterial, litresOrNull, litresFor } = require('../config/liquidUnits');
-const { AREA_UNIT_VALUES } = require('../config/areaUnits');
+const { AREA_UNIT_VALUES, parseAreaFromName } = require('../config/areaUnits');
 
 /** The warehouse row that belongs to a contractor (null when none is provisioned). */
 async function contractorWarehouseFor(contractorId) {
@@ -607,7 +607,17 @@ async function createUnsafe(payload, files, hrScope, userId, track) {
   // Progress is never typed: it comes from the area covered against the total area.
   // A task / subtask with no total area yet gets it from the first log (total_area + area_unit).
   if (taskId) {
-    const rawTotal = payload.total_area ?? payload.totalArea;
+    let rawTotal = payload.total_area ?? payload.totalArea;
+    // None typed: take it from the size in the chosen Area's name (e.g. "1521 Sqm").
+    const pickedAreaId = Number(payload.area_id || payload.areaId) || null;
+    if ((rawTotal === undefined || rawTotal === null || rawTotal === '') && pickedAreaId) {
+      const [[pa]] = await pool.query('SELECT name FROM project_areas WHERE id = ? AND project_id = ?', [pickedAreaId, projectId]);
+      const fromName = pa ? parseAreaFromName(pa.name) : null;
+      if (fromName) {
+        rawTotal = fromName.value;
+        payload.area_unit = fromName.unit; // eslint-disable-line no-param-reassign
+      }
+    }
     const [[owner]] = await pool.query('SELECT project_id, site_id FROM project_tasks WHERE id = ?', [taskId]);
     const ownTask = owner && Number(owner.project_id) === projectId && (!siteId || !owner.site_id || Number(owner.site_id) === siteId);
     if (!ownTask) throw ApiError.badRequest('Specified task does not belong to this project or site.');
