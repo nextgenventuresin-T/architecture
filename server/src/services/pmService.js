@@ -640,31 +640,36 @@ async function getSiteWarehouse(query, userId, role) {
     params.push(Number(query.siteId));
   }
 
-  // 1. Calculate Received Quantity per site & material
-  const [receivedRows] = await pool.query(
-    `SELECT pr.site_id, pr.material_id,
-            SUM(COALESCE(pr.quantity, 0)) AS total_received
-     FROM procurement_requests pr
-     JOIN sites s ON s.id = pr.site_id
-     WHERE ${where.join(' AND ')} AND pr.status = 'received' AND pr.material_id IS NOT NULL
-     GROUP BY pr.site_id, pr.material_id`,
+  // 1. Available: the stock actually held for each site (its Site Store or a contractor's
+  //    warehouse; Central excluded), as in warehouseModel.findSiteStock.
+  const [availableRows] = await pool.query(
+    `SELECT s.id AS site_id, ws.material_id, SUM(ws.quantity) AS total_available
+     FROM warehouse_stock ws
+     JOIN warehouses w ON w.id = ws.warehouse_id
+     JOIN sites s ON s.id = COALESCE(ws.site_id, CASE WHEN w.type = 'site' THEN w.site_id END)
+     WHERE w.type <> 'central' AND ${where.join(' AND ')}
+     GROUP BY s.id, ws.material_id`,
     params
   );
 
-  // 2. Calculate Consumed Quantity from task materials / daily work
-  let consumedRows = [];
-  try {
-    const [cRows] = await pool.query(
-      `SELECT tm.site_id, tm.material_id,
-              SUM(COALESCE(tm.quantity, 0)) AS total_consumed
-       FROM task_materials tm
-       JOIN sites s ON s.id = tm.site_id
-       WHERE ${where.join(' AND ')}
-       GROUP BY tm.site_id, tm.material_id`,
-      params
-    );
-    consumedRows = cRows;
-  } catch (_) {}
+  // 2. Consumed: material actually used, as logged in the daily work updates
+  //    (not the planned task quantities).
+  const [consumedRows] = await pool.query(
+    `SELECT s.id AS site_id, dwu.material_id, SUM(COALESCE(dwu.quantity_used, 0)) AS total_consumed
+     FROM daily_work_updates dwu
+     JOIN sites s ON s.id = dwu.site_id
+     WHERE dwu.material_id IS NOT NULL AND ${where.join(' AND ')}
+     GROUP BY s.id, dwu.material_id`,
+    params
+  );
+
+  // Received at the site = what is still there + what has been used from it.
+  const consumedByKey = new Map(consumedRows.map((c) => [`${c.site_id}_${c.material_id}`, Number(c.total_consumed || 0)]));
+  const receivedRows = availableRows.map((r) => {
+    const available = Math.max(0, Number(r.total_available || 0));
+    const consumed = consumedByKey.get(`${r.site_id}_${r.material_id}`) || 0;
+    return { site_id: r.site_id, material_id: r.material_id, total_received: available + consumed };
+  });
 
   // 3. Get Site & Material details
   const [siteDetails] = await pool.query(
@@ -738,7 +743,7 @@ async function getSiteWarehouse(query, userId, role) {
           materialName: mat.name,
           materialCategory: mat.category,
           unit: mat.unit,
-          receivedQuantity: 0,
+          receivedQuantity: Number(c.total_consumed || 0),
           consumedQuantity: Number(c.total_consumed || 0),
           availableStock: 0,
         });
