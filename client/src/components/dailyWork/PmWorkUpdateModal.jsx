@@ -7,6 +7,7 @@ import { pmApi } from '../../api/pmApi';
 import { dailyWorkApi } from '../../api/dailyWorkApi';
 import { tasksApi } from '../../api/tasksApi';
 import { toApiError } from '../../api/axiosClient';
+import { AREA_UNIT_OPTIONS, DEFAULT_AREA_UNIT } from '../../utils/areaUnits';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -39,17 +40,28 @@ export default function PmWorkUpdateModal({ isOpen, onClose, onSaved }) {
   // Area-wise progress for a task / subtask that has a total area.
   const [taskArea, setTaskArea] = useState(null);
   const [areaDone, setAreaDone] = useState('');
+  // No total area on the task / subtask yet: the first log sets it.
+  const [totalArea, setTotalArea] = useState('');
+  const [areaUnit, setAreaUnit] = useState(DEFAULT_AREA_UNIT);
   useEffect(() => {
     setAreaDone('');
+    setTotalArea('');
+    setAreaUnit(DEFAULT_AREA_UNIT);
     if (!isOpen || !v.task_id) { setTaskArea(null); return undefined; }
     let active = true;
     dailyWorkApi.taskArea(v.task_id, v.subtask_id || undefined)
       .then((a) => active && setTaskArea(a)).catch(() => active && setTaskArea(null));
     return () => { active = false; };
   }, [isOpen, v.task_id, v.subtask_id]);
-  const areaProgress = taskArea
-    ? Math.min(100, Math.round(((taskArea.done + (Number(areaDone) || 0)) / taskArea.total) * 100))
-    : null;
+  // Progress is never typed: (area covered so far + today) / total area.
+  let areaProgress = null;
+  if (taskArea) {
+    areaProgress = Math.min(100, Math.round(((taskArea.done + (Number(areaDone) || 0)) / taskArea.total) * 100));
+  } else if (Number(totalArea) > 0) {
+    areaProgress = Math.min(100, Math.round(((Number(areaDone) || 0) / Number(totalArea)) * 100));
+  } else if (v.task_id) {
+    areaProgress = 0;
+  }
 
   if (!isOpen) return null;
 
@@ -65,6 +77,10 @@ export default function PmWorkUpdateModal({ isOpen, onClose, onSaved }) {
     if (!v.project_id) errs.project_id = 'Select a project.';
     if (!v.site_id) errs.site_id = 'Select a site.';
     if (!v.work_done.trim()) errs.work_done = 'Describe the work done.';
+    if (v.task_id && !taskArea) {
+      if (!(Number(totalArea) > 0)) errs.total_area = 'Enter the total area of this task / subtask.';
+      else if (Number(areaDone) > Number(totalArea)) errs.area_done = 'Cannot be more than the total area.';
+    }
     if (Object.keys(errs).length) { setErrors(errs); return; }
     setSaving(true);
     setError(null);
@@ -77,8 +93,12 @@ export default function PmWorkUpdateModal({ isOpen, onClose, onSaved }) {
       form.append('work_date', v.work_date);
       form.append('work_done', v.work_done.trim());
       form.append('work_status', v.work_status);
-      form.append('progress_percentage', areaProgress != null ? String(areaProgress) : (v.progress_percentage || '0'));
-      if (taskArea && areaDone !== '') form.append('area_done', areaDone);
+      form.append('progress_percentage', String(areaProgress ?? 0));
+      if (!taskArea && Number(totalArea) > 0) {
+        form.append('total_area', totalArea);
+        form.append('area_unit', areaUnit);
+      }
+      if ((taskArea || Number(totalArea) > 0) && areaDone !== '') form.append('area_done', areaDone);
       if (v.remarks.trim()) form.append('remarks', v.remarks.trim());
       await dailyWorkApi.create(form);
       setV((c) => ({ ...c, work_done: '', progress_percentage: '', remarks: '' }));
@@ -140,19 +160,34 @@ export default function PmWorkUpdateModal({ isOpen, onClose, onSaved }) {
         )}
         <InputField label="Date" type="date" value={v.work_date} max={today()} onChange={set('work_date')} />
         <TextAreaField className="sm:col-span-2" label="Work done" required rows={3} value={v.work_done} onChange={set('work_done')} error={errors.work_done} />
-        {taskArea && (
+        {v.task_id && !taskArea && (
+          <>
+            <InputField
+              label={`Total area of this ${v.subtask_id ? 'subtask' : 'task'}`}
+              required type="number" min="0" step="any" value={totalArea}
+              onChange={(e) => { setTotalArea(e.target.value); setErrors((c) => ({ ...c, total_area: undefined })); }}
+              error={errors.total_area}
+              hint="Asked once - saved for later logs."
+            />
+            <SelectField
+              label="Area unit"
+              value={areaUnit}
+              onChange={(e) => setAreaUnit(e.target.value)}
+              options={AREA_UNIT_OPTIONS.map((u) => ({ value: u.value, label: u.label }))}
+            />
+          </>
+        )}
+        {v.task_id && (
           <InputField
-            label={`Area covered today (${taskArea.unit || 'area'})`}
+            label={`Area covered today (${taskArea ? (taskArea.unit || 'area') : (AREA_UNIT_OPTIONS.find((u) => u.value === areaUnit)?.short || areaUnit)})`}
             type="number" min="0" step="any" value={areaDone}
-            onChange={(e) => setAreaDone(e.target.value)}
-            error={Number(areaDone) > taskArea.remaining ? `Only ${taskArea.remaining} left.` : undefined}
-            hint={`Total ${taskArea.total} · done ${taskArea.done} · left ${taskArea.remaining}`}
+            onChange={(e) => { setAreaDone(e.target.value); setErrors((c) => ({ ...c, area_done: undefined })); }}
+            error={errors.area_done || (taskArea && Number(areaDone) > taskArea.remaining ? `Only ${taskArea.remaining} left.` : undefined)}
+            hint={taskArea ? `Total ${taskArea.total} · done ${taskArea.done} · left ${taskArea.remaining}` : undefined}
           />
         )}
-        {taskArea ? (
-          <InputField label="Progress (%) - from area" value={`${areaProgress}%`} readOnly hint="Worked out from the area covered." />
-        ) : (
-          <InputField label="Progress (%)" type="number" min="0" max="100" value={v.progress_percentage} onChange={set('progress_percentage')} />
+        {v.task_id && (
+          <InputField label="Progress (%) - from area" value={`${areaProgress ?? 0}%`} readOnly hint="(Area covered so far + today) ÷ total area." />
         )}
         <SelectField
           label="Status"

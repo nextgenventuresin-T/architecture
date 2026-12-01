@@ -46,6 +46,7 @@ import DailyWorkDetailModal from '../../components/dailyWork/DailyWorkDetailModa
 import { formatDate, formatNumber, formatCurrency } from '../../utils/format';
 import { isLitreUnit, litresFor, formatLitres } from '../../utils/liquidUnits';
 import SearchableSelect from '../../components/ui/SearchableSelect';
+import { AREA_UNIT_OPTIONS, DEFAULT_AREA_UNIT } from '../../utils/areaUnits';
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -144,17 +145,25 @@ export default function ContractorDailyWorkPage({ workspace = 'contractor' }) {
   // Area-wise progress: the task's / subtask's total area and how much is already covered.
   const [taskArea, setTaskArea] = useState(null);
   const [areaDone, setAreaDone] = useState('');
+  // No total area on the task / subtask yet: the first log sets it.
+  const [totalArea, setTotalArea] = useState('');
+  const [areaUnit, setAreaUnit] = useState(DEFAULT_AREA_UNIT);
   const loadTaskArea = useCallback(() => {
     if (!taskId) { setTaskArea(null); return; }
     dailyWorkApi.taskArea(taskId, subtaskId || undefined).then(setTaskArea).catch(() => setTaskArea(null));
   }, [taskId, subtaskId]);
-  useEffect(() => { setAreaDone(''); loadTaskArea(); }, [loadTaskArea]);
-  // Progress follows the area: (covered so far + today) / total.
+  useEffect(() => { setAreaDone(''); setTotalArea(''); setAreaUnit(DEFAULT_AREA_UNIT); loadTaskArea(); }, [loadTaskArea]);
+  // Progress follows the area: (covered so far + today) / total. Never typed in.
   useEffect(() => {
-    if (!taskArea) return;
     const today = Number(areaDone) || 0;
-    setProgressPercentage(Math.min(100, Math.round(((taskArea.done + today) / taskArea.total) * 100)));
-  }, [taskArea, areaDone]);
+    if (taskArea) {
+      setProgressPercentage(Math.min(100, Math.round(((taskArea.done + today) / taskArea.total) * 100)));
+    } else if (Number(totalArea) > 0) {
+      setProgressPercentage(Math.min(100, Math.round((today / Number(totalArea)) * 100)));
+    } else {
+      setProgressPercentage(0);
+    }
+  }, [taskArea, areaDone, totalArea, taskId, subtaskId]);
 
   useEffect(() => {
     setSelectedMaterialId('');
@@ -544,6 +553,19 @@ export default function ContractorDailyWorkPage({ workspace = 'contractor' }) {
       return;
     }
 
+    if (taskId && !taskArea) {
+      if (!(Number(totalArea) > 0)) {
+        setError(new Error('Enter the total area of this task / subtask, so progress can be worked out from the area covered.'));
+        setSubmitting(false);
+        return;
+      }
+      if (Number(areaDone) > Number(totalArea)) {
+        setError(new Error('Area covered today cannot be more than the total area.'));
+        setSubmitting(false);
+        return;
+      }
+    }
+
     if (selectedMaterialId) {
       const qty = Number(quantityUsed);
       if (!(qty > 0)) {
@@ -568,7 +590,11 @@ export default function ContractorDailyWorkPage({ workspace = 'contractor' }) {
       formData.append('work_date', workDate);
       formData.append('work_done', workDone.trim());
       formData.append('progress_percentage', progressPercentage);
-      if (taskArea && areaDone !== '') formData.append('area_done', areaDone);
+      if (!taskArea && Number(totalArea) > 0) {
+        formData.append('total_area', totalArea);
+        formData.append('area_unit', areaUnit);
+      }
+      if ((taskArea || Number(totalArea) > 0) && areaDone !== '') formData.append('area_done', areaDone);
       formData.append('work_status', workStatus);
       if (remarks.trim()) formData.append('remarks', remarks.trim());
       if (excessReason.trim()) formData.append('excess_reason', excessReason.trim());
@@ -1203,44 +1229,71 @@ export default function ContractorDailyWorkPage({ workspace = 'contractor' }) {
                     />
                   </div>
 
-                  {taskArea && (
+                  {taskId && !taskArea && (
                     <div>
                       <label className="block text-xs font-medium text-ink mb-1.5">
-                        Area covered today ({taskArea.unit || 'area'})
+                        Total area of this {subtaskId ? 'subtask' : 'task'} <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={totalArea}
+                          onChange={(e) => setTotalArea(e.target.value)}
+                          placeholder="e.g. 1200"
+                          className="w-full rounded-lg border border-line bg-white px-3 py-2 text-xs text-ink focus:border-brand-500 focus:outline-hidden"
+                        />
+                        <select
+                          value={areaUnit}
+                          onChange={(e) => setAreaUnit(e.target.value)}
+                          className="rounded-lg border border-line bg-white px-2 py-2 text-xs text-ink focus:border-brand-500 focus:outline-hidden"
+                        >
+                          {AREA_UNIT_OPTIONS.map((u) => <option key={u.value} value={u.value}>{u.short}</option>)}
+                        </select>
+                      </div>
+                      <p className="mt-1 text-[11px] text-ink-subtle">Asked once - saved on the {subtaskId ? 'subtask' : 'task'} for later logs.</p>
+                    </div>
+                  )}
+
+                  {taskId && (
+                    <div>
+                      <label className="block text-xs font-medium text-ink mb-1.5">
+                        Area covered today ({taskArea ? (taskArea.unit || 'area') : (AREA_UNIT_OPTIONS.find((u) => u.value === areaUnit)?.short || areaUnit)})
                       </label>
                       <input
                         type="number"
                         min="0"
-                        max={taskArea.remaining}
+                        max={taskArea ? taskArea.remaining : (Number(totalArea) || undefined)}
                         step="any"
                         value={areaDone}
                         onChange={(e) => setAreaDone(e.target.value)}
-                        placeholder={`Up to ${taskArea.remaining}`}
+                        placeholder={taskArea ? `Up to ${taskArea.remaining}` : 'Area covered today'}
                         className="w-full rounded-lg border border-line bg-white px-3 py-2 text-xs text-ink focus:border-brand-500 focus:outline-hidden"
                       />
-                      <p className={`mt-1 text-[11px] ${Number(areaDone) > taskArea.remaining ? 'text-red-600 font-semibold' : 'text-ink-subtle'}`}>
-                        Total {formatNumber(taskArea.total)} {taskArea.unit} · done {formatNumber(taskArea.done)} · left {formatNumber(taskArea.remaining)}
-                        {Number(areaDone) > taskArea.remaining ? ' - more than what is left' : ''}
-                      </p>
+                      {taskArea && (
+                        <p className={`mt-1 text-[11px] ${Number(areaDone) > taskArea.remaining ? 'text-red-600 font-semibold' : 'text-ink-subtle'}`}>
+                          Total {formatNumber(taskArea.total)} {taskArea.unit} · done {formatNumber(taskArea.done)} · left {formatNumber(taskArea.remaining)}
+                          {Number(areaDone) > taskArea.remaining ? ' - more than what is left' : ''}
+                        </p>
+                      )}
                     </div>
                   )}
 
                   <div>
                     <label className="block text-xs font-medium text-ink mb-1.5">
-                      Task Progress (%){taskArea ? ' - worked out from area' : ''}
+                      Task Progress (%) - worked out from area
                     </label>
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
-                        min="0"
-                        max="100"
                         value={progressPercentage}
-                        readOnly={Boolean(taskArea)}
-                        onChange={(e) => setProgressPercentage(Number(e.target.value))}
-                        className={`w-full rounded-lg border border-line px-3 py-2 text-xs text-ink focus:border-brand-500 focus:outline-hidden ${taskArea ? 'bg-canvas font-semibold' : 'bg-white'}`}
+                        readOnly
+                        className="w-full rounded-lg border border-line px-3 py-2 text-xs text-ink bg-canvas font-semibold focus:outline-hidden"
                       />
                       <span className="text-xs font-bold text-ink-muted">%</span>
                     </div>
+                    <p className="mt-1 text-[11px] text-ink-subtle">(Area covered so far + today) ÷ total area.</p>
                   </div>
 
                   <div>

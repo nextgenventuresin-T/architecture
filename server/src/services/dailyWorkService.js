@@ -27,6 +27,7 @@ async function engineerSites(hrScope) {
 }
 const { resolveSubtask, subtaskIdFrom } = require('./subtaskLink');
 const { isLiquidMaterial, litresOrNull, litresFor } = require('../config/liquidUnits');
+const { AREA_UNIT_VALUES } = require('../config/areaUnits');
 
 /** The warehouse row that belongs to a contractor (null when none is provisioned). */
 async function contractorWarehouseFor(contractorId) {
@@ -603,9 +604,34 @@ async function createUnsafe(payload, files, hrScope, userId, track) {
   const subtask = await resolveSubtask(taskId, subtaskIdFrom(payload));
   const subtaskId = subtask ? subtask.id : null;
 
+  // Progress is never typed: it comes from the area covered against the total area.
+  // A task / subtask with no total area yet gets it from the first log (total_area + area_unit).
+  if (taskId) {
+    const rawTotal = payload.total_area ?? payload.totalArea;
+    const [[owner]] = await pool.query('SELECT project_id, site_id FROM project_tasks WHERE id = ?', [taskId]);
+    const ownTask = owner && Number(owner.project_id) === projectId && (!siteId || !owner.site_id || Number(owner.site_id) === siteId);
+    if (!ownTask) throw ApiError.badRequest('Specified task does not belong to this project or site.');
+    if (rawTotal !== undefined && rawTotal !== null && rawTotal !== '' && !(await areaScope(taskId, subtaskId))) {
+      const totalArea = Number(rawTotal);
+      if (!(totalArea > 0)) throw ApiError.badRequest('Check the highlighted fields.', { total_area: 'Enter the total area as a number greater than 0.' });
+      const unit = String(payload.area_unit || payload.areaUnit || 'sqft');
+      if (!AREA_UNIT_VALUES.includes(unit)) throw ApiError.badRequest('Check the highlighted fields.', { area_unit: 'Choose a valid unit for the area.' });
+      if (subtaskId) {
+        await pool.query('UPDATE task_subtasks SET area_value = ?, area_unit = ? WHERE id = ? AND task_id = ?', [totalArea, unit, subtaskId, taskId]);
+      } else {
+        await pool.query('UPDATE project_tasks SET area_value = ?, area_unit = ? WHERE id = ?', [totalArea, unit, taskId]);
+      }
+    }
+  }
+
   // Area covered today: progress is then worked out from it, not typed in.
   const rawArea = payload.area_done ?? payload.areaDone;
   const areaDone = rawArea !== undefined && rawArea !== null && rawArea !== '' ? Number(rawArea) : null;
+  if (taskId && areaDone === null) {
+    // No area covered today: progress stays where the area already put it.
+    const scope = await areaScope(taskId, subtaskId);
+    payload.progress_percentage = scope ? scope.progress : 0; // eslint-disable-line no-param-reassign
+  }
   if (areaDone !== null) {
     if (!(areaDone >= 0)) throw ApiError.badRequest('Check the highlighted fields.', { area_done: 'Enter the area covered as a number.' });
     const scope = await areaScope(taskId, subtaskId);
