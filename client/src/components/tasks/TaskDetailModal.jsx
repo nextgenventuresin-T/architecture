@@ -941,7 +941,7 @@ export default function TaskDetailModal({ taskId, onClose: closeModal, onUpdated
                           1. Planned Labour Budget (Admin Planned)
                         </h4>
                         <p className="text-[11px] text-ink-muted">
-                          Aggregate manpower requirement: Workers × Working Days × Daily Wage = Planned Labour Budget
+                          Aggregate manpower requirement: Working Days × Daily Wage + Internal Transfer = Planned Labour Budget
                         </p>
                       </div>
                       <Badge tone="neutral">
@@ -957,7 +957,6 @@ export default function TaskDetailModal({ taskId, onClose: closeModal, onUpdated
                           <thead className="bg-canvas-subtle text-ink-subtle uppercase text-[11px] font-semibold">
                             <tr>
                               <th className="py-2 px-3">Role / Skill Category</th>
-                              <th className="py-2 px-3 text-right">Workers</th>
                               <th className="py-2 px-3 text-right">Working Days</th>
                               <th className="py-2 px-3 text-right">Daily Wage</th>
                               <th className="py-2 px-3 text-right">Budgeted Total</th>
@@ -970,7 +969,6 @@ export default function TaskDetailModal({ taskId, onClose: closeModal, onUpdated
                                 <td className="py-2 px-3 font-semibold text-ink">
                                   {l.labour_type || l.labourType || 'General Labour'}
                                 </td>
-                                <td className="py-2 px-3 text-right tabular-nums">{l.worker_count || l.workerCount || 1}</td>
                                 <td className="py-2 px-3 text-right tabular-nums">{l.working_days || l.workingDays || 0} d</td>
                                 <td className="py-2 px-3 text-right tabular-nums">{formatCurrency(l.daily_wage || l.dailyWage || 0)}</td>
                                 <td className="py-2 px-3 text-right font-bold text-ink tabular-nums">

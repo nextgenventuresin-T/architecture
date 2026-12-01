@@ -284,7 +284,6 @@ export default function PhasesBudgetTab({ detail }) {
                             <thead className="border-b border-line bg-canvas/50 text-ink-subtle">
                               <tr>
                                 <th className="px-4 py-2 font-medium">Labour</th>
-                                <th className="px-4 py-2 font-medium text-right">No. of Workers</th>
                                 <th className="px-4 py-2 font-medium text-right">Daily Wage</th>
                                 <th className="px-4 py-2 font-medium text-right">Working Days</th>
                                 <th className="px-4 py-2 font-medium text-right">Total</th>
@@ -292,17 +291,13 @@ export default function PhasesBudgetTab({ detail }) {
                             </thead>
                             <tbody className="divide-y divide-line">
                               {phase.labour.map((l, idx) => {
-                                const workerCount = Number(l.workerCount ?? l.quantity ?? 1);
                                 const dailyWage = Number(l.dailyWage ?? l.dailyWageRate ?? l.cost ?? 0);
                                 const workingDays = Number(l.workingDays ?? l.durationDays ?? Math.round(Number(phase.durationMonths || 0) * 25));
-                                const total = Number(l.totalCost ?? (workerCount * dailyWage * workingDays));
+                                const total = Number(l.totalCost ?? (dailyWage * workingDays));
                                 return (
                                   <tr key={l.id || idx}>
                                     <td className="px-4 py-2 font-medium text-ink">
                                       {l.labourType || l.category || 'Mason'}
-                                    </td>
-                                    <td className="px-4 py-2 text-right tabular-nums text-ink">
-                                      {formatNumber(workerCount)}
                                     </td>
                                     <td className="px-4 py-2 text-right tabular-nums text-ink">
                                       {formatCurrency(dailyWage)}
@@ -321,7 +316,7 @@ export default function PhasesBudgetTab({ detail }) {
                             </tbody>
                           </table>
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-subtle px-4 py-2 bg-canvas/30 border-t border-line">
-                            <span>💡 Formula: <strong className="text-ink font-medium">Total Labour Cost = Number of Workers × Daily Wage × Working Days</strong></span>
+                            <span>💡 Formula: <strong className="text-ink font-medium">Total Labour Cost = Daily Wage × Working Days</strong></span>
                             <span>Working days = Phase duration ({phase.durationMonths || 0} mo) × 25 = <strong className="text-ink font-medium">{Math.round(Number(phase.durationMonths || 0) * 25)} days</strong></span>
                           </div>
                         </div>
