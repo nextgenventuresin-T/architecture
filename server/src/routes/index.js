@@ -45,7 +45,6 @@ router.get('/health', async (req, res) => {
       status: 'ok', time: new Date().toISOString(), build: '2026-11-18h',
       startedAt: startup.startedAt, schemaMissing: missing, migrationErrors: startup.migrationErrors,
       recentErrors: require('../middleware/errorHandler').recentErrors,
-      jllDiag: startup.jllDiag, // TEMPORARY
 
     },
   });

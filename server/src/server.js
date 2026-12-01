@@ -15,10 +15,6 @@ async function start() {
   }
   // Add any new columns this version needs (additive, idempotent).
   await ensureSchema();
-  // TEMPORARY: JLL material diagnostic, shown on /api/health.
-  require('./db/jllDiag').jllDiag()
-    .then((d) => { require('./db/ensureSchema').startup.jllDiag = d; })
-    .catch((e) => { require('./db/ensureSchema').startup.jllDiag = `ERR ${e.message}`; });
 
   app.listen(env.port, () => {
     console.log(`Architecture ERP API listening on http://localhost:${env.port}`);
