@@ -22,6 +22,7 @@ const STARTUP_MIGRATIONS = [
   '20261120_site_engineer_role',
   // One-time data reset (marked done in data_resets; never runs twice).
   '20261120_clear_procurement_movements_stock',
+  '20261201_clear_daily_logs_jll_labour',
 ];
 
 const startup = { startedAt: new Date().toISOString(), migrationErrors: [] };
