@@ -117,9 +117,65 @@ async function scopedTaskMaterialLines(taskId, holder, subtaskId) {
   return out.filter((x) => x.procured > 0);
 }
 
+/**
+ * SITE POOL. Material procured for a site with NO task (e.g. delivered to the site for all
+ * its work) can be used on any task / subtask of that site, up to the holder's real stock.
+ */
+async function sitePoolMaterialLines(taskId, holder) {
+  const [[t]] = await pool.query('SELECT site_id FROM project_tasks WHERE id = ?', [taskId]);
+  if (!t?.site_id) return [];
+  const who = holderClause(holder);
+  const [rows] = await pool.query(
+    `SELECT pr.material_id, m.name, m.code, m.category, COALESCE(pr.unit, m.unit) AS unit,
+            MAX(pr.litres_per_unit) AS litres_per_unit,
+            SUM(COALESCE(
+              (SELECT SUM(r.received_quantity) FROM procurement_receipts r WHERE r.procurement_request_id = pr.id),
+              (SELECT mm.received_quantity FROM material_movements mm WHERE mm.procurement_request_id = pr.id AND mm.status = 'received' LIMIT 1),
+              0)) AS procured
+     FROM procurement_requests pr
+     JOIN materials m ON m.id = pr.material_id
+     WHERE pr.task_id IS NULL AND pr.site_id = ? AND pr.item_type = 'material'
+       AND pr.status IN ('received', 'partially_received') AND ${who.sql}
+     GROUP BY pr.material_id, m.name, m.code, m.category, COALESCE(pr.unit, m.unit)`,
+    [t.site_id, ...who.params]
+  );
+  const wh = await holderWarehouse(holder);
+  const out = [];
+  for (const r of rows) {
+    if (!(Number(r.procured) > 0)) continue;
+    const stock = wh ? Number(await warehouseModel.totalForMaterial(wh.id, r.material_id) || 0) : 0;
+    const cost = wh ? await warehouseModel.averageUnitCost(wh.id, r.material_id) : null;
+    out.push({
+      material_id: r.material_id, name: r.name, code: r.code, unit: r.unit,
+      isLiquid: isLiquidMaterial({ unit: r.unit, category: r.category, name: r.name }),
+      litresPerUnit: r.litres_per_unit != null ? Number(r.litres_per_unit) : null,
+      procured: Number(r.procured), used: 0, taskAvailable: stock,
+      availableStock: stock, inStock: stock, costPerUnit: cost || 0, sitePool: true,
+    });
+  }
+  return out;
+}
+
 async function getTaskMaterials(taskId, holderArg, subtaskId = null) {
   const holder = toHolder(holderArg);
   if (!taskId || !holder || (!holder.contractorId && !holder.warehouseId)) return [];
+  const linked = await taskLinkedMaterials(taskId, holder, subtaskId);
+  const sitePool = await sitePoolMaterialLines(taskId, holder);
+  if (!sitePool.length) return linked;
+  // Site-pool material: usable up to the real stock, whatever this task procured itself.
+  const merged = linked.map((l) => {
+    const p = sitePool.find((x) => Number(x.material_id) === Number(l.material_id));
+    return p ? { ...l, taskAvailable: p.inStock, availableStock: p.inStock, sitePool: true } : l;
+  });
+  for (const p of sitePool) {
+    if (!merged.some((l) => Number(l.material_id) === Number(p.material_id))) {
+      merged.push(subtaskId ? { ...p, subtaskId: Number(subtaskId) } : p);
+    }
+  }
+  return merged;
+}
+
+async function taskLinkedMaterials(taskId, holder, subtaskId = null) {
   const lines = await scopedTaskMaterialLines(taskId, holder, subtaskId || null);
   if (!subtaskId) return lines;
   const taskWide = await scopedTaskMaterialLines(taskId, holder, null);
