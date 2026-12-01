@@ -122,9 +122,28 @@ async function scopedTaskMaterialLines(taskId, holder, subtaskId) {
  * its work) can be used on any task / subtask of that site, up to the holder's real stock.
  */
 async function sitePoolMaterialLines(taskId, holder) {
-  const [[t]] = await pool.query('SELECT site_id FROM project_tasks WHERE id = ?', [taskId]);
-  if (!t?.site_id) return [];
+  const [[t]] = await pool.query(
+    `SELECT pt.project_id, pt.site_id, p.name AS project_name FROM project_tasks pt
+     JOIN projects p ON p.id = pt.project_id WHERE pt.id = ?`,
+    [taskId]
+  );
+  if (!t) return [];
+  // The task's site; a project-level task falls back to the holder's site, or the project's only site.
+  let siteId = t.site_id || holder.siteId || null;
+  if (!siteId) {
+    const [sites] = await pool.query('SELECT id FROM sites WHERE project_id = ?', [t.project_id]);
+    if (sites.length === 1) siteId = sites[0].id;
+  }
+  const [[site]] = siteId ? await pool.query('SELECT name FROM sites WHERE id = ?', [siteId]) : [[null]];
+  // JLL (asked for by the client): ALL material procured for the site - task-linked or not - is
+  // one shared pool usable on every task / subtask. Elsewhere only task-less procurement is pooled.
+  const allShared = /JLL/i.test(t.project_name || '') || /JLL/i.test(site?.name || '');
   const who = holderClause(holder);
+  const siteSql = siteId
+    ? '(pr.site_id = ? OR (pr.site_id IS NULL AND pr.project_id = ?))'
+    : 'pr.site_id IS NULL AND pr.project_id = ?';
+  const siteParams = siteId ? [siteId, t.project_id] : [t.project_id];
+  if (!siteId && !allShared) return [];
   const [rows] = await pool.query(
     `SELECT pr.material_id, m.name, m.code, m.category, COALESCE(pr.unit, m.unit) AS unit,
             MAX(pr.litres_per_unit) AS litres_per_unit,
@@ -134,10 +153,10 @@ async function sitePoolMaterialLines(taskId, holder) {
               0)) AS procured
      FROM procurement_requests pr
      JOIN materials m ON m.id = pr.material_id
-     WHERE pr.task_id IS NULL AND pr.site_id = ? AND pr.item_type = 'material'
+     WHERE ${allShared ? '' : 'pr.task_id IS NULL AND '}${siteSql} AND pr.item_type = 'material'
        AND pr.status IN ('received', 'partially_received') AND ${who.sql}
      GROUP BY pr.material_id, m.name, m.code, m.category, COALESCE(pr.unit, m.unit)`,
-    [t.site_id, ...who.params]
+    [...siteParams, ...who.params]
   );
   const wh = await holderWarehouse(holder);
   const out = [];
@@ -152,6 +171,29 @@ async function sitePoolMaterialLines(taskId, holder) {
       procured: Number(r.procured), used: 0, taskAvailable: stock,
       availableStock: stock, inStock: stock, costPerUnit: cost || 0, sitePool: true,
     });
+  }
+  // JLL: whatever is actually in this holder's store for the site is usable too, even when its
+  // procurement record names another holder or carries no receipt rows.
+  if (allShared && wh) {
+    const [stockRows] = await pool.query(
+      `SELECT ws.material_id, m.name, m.code, m.category, m.unit, SUM(ws.quantity) AS qty
+       FROM warehouse_stock ws JOIN materials m ON m.id = ws.material_id
+       WHERE ws.warehouse_id = ?${siteId ? ' AND (ws.site_id = ? OR ws.site_id IS NULL)' : ''}
+       GROUP BY ws.material_id, m.name, m.code, m.category, m.unit HAVING SUM(ws.quantity) > 0`,
+      [wh.id, ...(siteId ? [siteId] : [])]
+    );
+    for (const r of stockRows) {
+      if (out.some((x) => Number(x.material_id) === Number(r.material_id))) continue;
+      const stock = Number(await warehouseModel.totalForMaterial(wh.id, r.material_id) || 0);
+      const cost = await warehouseModel.averageUnitCost(wh.id, r.material_id);
+      out.push({
+        material_id: r.material_id, name: r.name, code: r.code, unit: r.unit,
+        isLiquid: isLiquidMaterial({ unit: r.unit, category: r.category, name: r.name }),
+        litresPerUnit: null,
+        procured: stock, used: 0, taskAvailable: stock,
+        availableStock: stock, inStock: stock, costPerUnit: cost || 0, sitePool: true,
+      });
+    }
   }
   return out;
 }
