@@ -198,8 +198,34 @@ async function sitePoolMaterialLines(taskId, holder) {
   return out;
 }
 
-async function getTaskMaterials(taskId, holderArg, subtaskId = null) {
+/**
+ * Where a task's MATERIAL is drawn from. Normally the holder (the site's contractor). But when
+ * that contractor has no material delivered for the site while the site's Site Store holds
+ * stock (material procured straight to the site, e.g. JLL), the Site Store is used instead.
+ */
+async function materialHolderForTask(taskId, holderArg) {
   const holder = toHolder(holderArg);
+  if (!holder?.contractorId || !taskId) return holder;
+  const [[t]] = await pool.query('SELECT project_id, site_id FROM project_tasks WHERE id = ?', [taskId]);
+  const siteId = t?.site_id || holder.siteId;
+  if (!siteId) return holder;
+  const [[own]] = await pool.query(
+    `SELECT 1 AS x FROM procurement_requests pr
+     WHERE (pr.contractor_id = ? OR pr.destination_contractor_id = ?) AND pr.site_id = ?
+       AND pr.item_type = 'material' AND pr.status IN ('received', 'partially_received') LIMIT 1`,
+    [holder.contractorId, holder.contractorId, siteId]
+  );
+  if (own) return holder;
+  const [[store]] = await pool.query(
+    `SELECT w.id FROM warehouses w JOIN warehouse_stock ws ON ws.warehouse_id = w.id
+     WHERE w.type = 'site' AND w.site_id = ? AND ws.quantity > 0 LIMIT 1`,
+    [siteId]
+  );
+  return store ? { contractorId: null, warehouseId: Number(store.id), siteId: Number(siteId), pmRun: true } : holder;
+}
+
+async function getTaskMaterials(taskId, holderArg, subtaskId = null) {
+  const holder = await materialHolderForTask(taskId, holderArg);
   if (!taskId || !holder || (!holder.contractorId && !holder.warehouseId)) return [];
   const linked = await taskLinkedMaterials(taskId, holder, subtaskId);
   const sitePool = await sitePoolMaterialLines(taskId, holder);
@@ -789,7 +815,7 @@ async function createUnsafe(payload, files, hrScope, userId, track) {
     // Calculate this update's incoming costs
     let incomingMaterialCost = 0;
     if (materialId && quantityUsed > 0) {
-      const preWh = await holderWarehouse(holder);
+      const preWh = await holderWarehouse(await materialHolderForTask(taskId, holder));
       const matRate = await getConsumptionUnitCost({ warehouseId: preWh?.id, materialId });
       incomingMaterialCost = Number((quantityUsed * matRate).toFixed(2));
     }
@@ -895,8 +921,9 @@ async function createUnsafe(payload, files, hrScope, userId, track) {
     if (quantityUsed > line.taskAvailable + 1e-9) {
       throw ApiError.badRequest(`Only ${line.taskAvailable} ${line.unit} procured for ${scopeLabel} is still unused (procured ${line.procured}, already used ${line.used}).`);
     }
-    const warehouse = await holderWarehouse(holder);
-    if (!warehouse) throw ApiError.badRequest(holder.contractorId ? 'That contractor has no warehouse configured.' : 'This site has no Site Store.');
+    const matHolder = await materialHolderForTask(taskId, holder);
+    const warehouse = await holderWarehouse(matHolder);
+    if (!warehouse) throw ApiError.badRequest(matHolder.contractorId ? 'That contractor has no warehouse configured.' : 'This site has no Site Store.');
 
     material = await materialModel.findById(materialId);
     if (!material) throw ApiError.badRequest('Selected material does not exist.');
