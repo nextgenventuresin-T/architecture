@@ -1027,7 +1027,10 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                       <td className="px-2.5 py-2 font-sans font-medium text-slate-900 whitespace-nowrap">
                         {r.projectName} <span className="text-slate-400">({r.siteName})</span>
                       </td>
-                      <td className="px-2.5 py-2 font-sans text-slate-700 whitespace-nowrap">{r.taskName}</td>
+                      <td className={`px-2.5 py-2 font-sans whitespace-nowrap ${r.unassigned ? 'italic text-slate-500' : 'text-slate-700'}`}
+                        title={r.unassigned ? 'Costs booked to this site but to no task (e.g. freight on site-pool material). Included so this tab totals the same as the Project Cost Summary.' : undefined}>
+                        {r.taskName}
+                      </td>
                       <td className="px-2.5 py-2 text-right text-slate-600">
                         ₹{r.materialBudget.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>

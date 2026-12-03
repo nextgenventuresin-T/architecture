@@ -504,7 +504,52 @@ async function getBudgetVsActual({ projectId, siteId, taskId } = {}) {
 
   const [rows] = await pool.query(query, params);
 
-  return rows.map((r) => {
+  const taskRows = rows.map((r) => budgetVsActualRow(r));
+  if (taskId) return taskRows;
+
+  // Costs booked to a project / site but to NO task (e.g. freight on site-pool material) are in
+  // the Project Cost Summary; show them here as one row per site so both tabs add up the same.
+  const summary = await getProjectCosts({ projectId, siteId });
+  const key = (p, s) => `${p}:${s || 0}`;
+  const sums = new Map();
+  for (const t of taskRows) {
+    const k = key(t.projectId, t.siteId);
+    const a = sums.get(k) || { material: 0, labour: 0, machine: 0, misc: 0 };
+    a.material += t.materialActual; a.labour += t.labourActual; a.machine += t.machineActual; a.misc += t.miscActual;
+    sums.set(k, a);
+  }
+  const extra = [];
+  for (const s of summary) {
+    const a = sums.get(key(s.projectId, s.siteId)) || { material: 0, labour: 0, machine: 0, misc: 0 };
+    const gap = (x) => Number(Math.max(0, x).toFixed(2));
+    const r = {
+      task_id: null, task_name: 'Site costs - not on a task', task_status: null,
+      total_budget: 0, material_budget: 0, labour_budget: 0, tool_budget: 0, misc_budget: 0,
+      approved_additional_budget: 0, excess_reason: null,
+      project_id: s.projectId, project_name: s.projectName, project_code: s.projectCode,
+      site_id: s.siteId, site_name: s.siteId ? s.siteName : null,
+      material_actual: gap(s.materialCost - a.material),
+      labour_actual: gap(s.labourCost - a.labour),
+      machine_actual: gap(s.machineToolCost - a.machine),
+      misc_actual: gap(s.miscCost - a.misc),
+      material_transport: 0, machine_transport: 0,
+    };
+    if (r.material_actual + r.labour_actual + r.machine_actual + r.misc_actual > 0.004) {
+      const row = budgetVsActualRow(r);
+      row.unassigned = true;
+      row.status = 'Not on a task';
+      extra.push(row);
+    }
+  }
+  const all = [...taskRows, ...extra];
+  all.sort((x, y) => String(x.projectName).localeCompare(String(y.projectName))
+    || String(x.siteName).localeCompare(String(y.siteName))
+    || (x.taskId == null) - (y.taskId == null) || (x.taskId || 0) - (y.taskId || 0));
+  return all;
+}
+
+function budgetVsActualRow(r) {
+  {
     const adminBudget = Number(num(r.total_budget).toFixed(2));
     const approvedAdditional = Number(num(r.approved_additional_budget).toFixed(2));
     const totalBudget = Number((adminBudget + approvedAdditional).toFixed(2));
@@ -568,7 +613,7 @@ async function getBudgetVsActual({ projectId, siteId, taskId } = {}) {
       utilization,
       status,
     };
-  });
+  }
 }
 
 // =========================================================================
@@ -835,6 +880,30 @@ function ledgerUnionSql() {
     LEFT JOIN project_tasks pt ON pt.id = e.task_id
     LEFT JOIN users u ON u.id = COALESCE(mm.received_by, e.created_by)
     WHERE e.source_type = 'material_transport' AND e.status NOT IN ('rejected', 'cancelled')
+
+    UNION ALL
+
+    -- Freight on a vendor delivery straight to site (EXP-TRR-<receipt>) or on a machine
+    -- delivered to site (EXP-TRM-<request>): also project cost, booked once as an expense.
+    SELECT 'transport', CONCAT('transport:', e.id), e.id, 'expense',
+           e.expense_date, e.expense_number,
+           e.project_id, p.name, e.site_id, s.name, e.task_id, pt.name,
+           COALESCE(m.name, t.name, 'Transport'), NULL, NULL, NULL, e.amount,
+           COALESCE(v.name, pr.supplier, e.party_name, 'Vendor'), COALESCE(s.name, p.name, 'Site'),
+           CONCAT('Project cost (Transport) - ', COALESCE(pt.name, s.name, p.name, 'Company')),
+           CONCAT('Transport payable - ', COALESCE(v.name, pr.supplier, e.party_name, 'transporter')),
+           IF(e.project_id IS NULL, 0, 1), 0, COALESCE(v.name, pr.supplier), NULL, e.status, u.full_name, NULL
+    FROM expenses e
+    LEFT JOIN procurement_receipts prc ON e.source_type = 'procurement_transport' AND prc.id = e.source_id
+    LEFT JOIN procurement_requests pr ON pr.id = CASE WHEN e.source_type = 'procurement_transport' THEN prc.procurement_request_id ELSE e.source_id END
+    LEFT JOIN materials m ON m.id = pr.material_id
+    LEFT JOIN tools t ON t.id = pr.tool_id
+    LEFT JOIN vendors v ON v.id = pr.vendor_id
+    LEFT JOIN projects p ON p.id = e.project_id
+    LEFT JOIN sites s ON s.id = e.site_id
+    LEFT JOIN project_tasks pt ON pt.id = e.task_id
+    LEFT JOIN users u ON u.id = e.created_by
+    WHERE e.source_type IN ('procurement_transport', 'machine_transport') AND e.status NOT IN ('rejected', 'cancelled')
   `;
 }
 
