@@ -34,7 +34,7 @@ function Party({ heading, p }) {
       <div style={S.strong}>{p.name}</div>
       {p.address && <div style={{ whiteSpace: 'pre-line' }}>{p.address}</div>}
       {p.gstin && <div>GSTIN/UIN&nbsp;&nbsp;: {p.gstin}</div>}
-      {(p.stateName || p.stateCode) && <div>State Name&nbsp;: {p.stateName || ''}{p.stateCode ? `, Code : ${p.stateCode}` : ''}</div>}
+      {(p.stateName || p.stateCode) && <div>{p.stateName ? `State Name : ${p.stateName}${p.stateCode ? `, Code : ${p.stateCode}` : ''}` : `State Code : ${p.stateCode}`}</div>}
       {p.phone && <div>Contact&nbsp;&nbsp;: {p.phone}</div>}
       {p.email && <div>E-Mail&nbsp;&nbsp;: {p.email}</div>}
     </div>
