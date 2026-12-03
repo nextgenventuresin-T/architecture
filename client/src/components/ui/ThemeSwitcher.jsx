@@ -12,7 +12,7 @@ import { useTheme } from '../../context/ThemeContext';
  *   'default' — dark trigger for a light surface (admin Topbar)
  *   'light'   — white trigger for the coloured role-workspace rail
  */
-export default function ThemeSwitcher({ tone = 'default' }) {
+export default function ThemeSwitcher({ tone = 'default', compact = false }) {
   const { theme, setTheme, themes, currentColors } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
@@ -60,7 +60,7 @@ export default function ThemeSwitcher({ tone = 'default' }) {
           style={{ background: active?.swatch }}
           aria-hidden="true"
         />
-        <span className="hidden sm:block">{active?.label}</span>
+        {!compact && <span className="hidden sm:block">{active?.label}</span>}
       </button>
 
       {isOpen && (

@@ -111,10 +111,10 @@ export default function RoleWorkspaceLayout() {
       {/* Shared purple sidebar — same treatment as the admin rail, so every
           role workspace matches. Structure and menu items are unchanged; only
           the styling is standardised here. */}
-      <aside className="app-sidebar flex flex-col gap-4 border-b border-brand-900/30 px-4 py-4 lg:min-h-screen lg:w-64 lg:shrink-0 lg:gap-6 lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
-        <div className="flex items-center justify-between gap-3 text-white">
-          <Logo size={34} tone="light" withWordmark />
-          <ThemeSwitcher tone="light" />
+      <aside className="app-sidebar flex flex-col gap-4 border-b border-brand-900/30 px-4 py-4 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:gap-6 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-4 lg:py-6">
+        <div className="flex items-center justify-between gap-2 text-white">
+          <div className="min-w-0"><Logo size={34} tone="light" withWordmark /></div>
+          <div className="shrink-0"><ThemeSwitcher tone="light" compact /></div>
         </div>
 
         <span className="hidden text-xs font-medium uppercase tracking-wide text-white/60 lg:block">
