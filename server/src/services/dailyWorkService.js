@@ -200,8 +200,9 @@ async function sitePoolMaterialLines(taskId, holder) {
 
 /**
  * Where a task's MATERIAL is drawn from. Normally the holder (the site's contractor). But when
- * that contractor has no material delivered for the site while the site's Site Store holds
- * stock (material procured straight to the site, e.g. JLL), the Site Store is used instead.
+ * the contractor's warehouse holds no stock for this site / project while the site's Site Store
+ * does (material delivered straight to the site, e.g. JLL), the Site Store is used instead.
+ * Decided by where the stock actually is - not by who raised the request.
  */
 async function materialHolderForTask(taskId, holderArg) {
   const holder = toHolder(holderArg);
@@ -209,13 +210,16 @@ async function materialHolderForTask(taskId, holderArg) {
   const [[t]] = await pool.query('SELECT project_id, site_id FROM project_tasks WHERE id = ?', [taskId]);
   const siteId = t?.site_id || holder.siteId;
   if (!siteId) return holder;
-  const [[own]] = await pool.query(
-    `SELECT 1 AS x FROM procurement_requests pr
-     WHERE (pr.contractor_id = ? OR pr.destination_contractor_id = ?) AND pr.site_id = ?
-       AND pr.item_type = 'material' AND pr.status IN ('received', 'partially_received') LIMIT 1`,
-    [holder.contractorId, holder.contractorId, siteId]
-  );
-  if (own) return holder;
+  const cwh = await contractorWarehouseFor(holder.contractorId);
+  if (cwh) {
+    const [[own]] = await pool.query(
+      `SELECT 1 AS x FROM warehouse_stock ws
+       WHERE ws.warehouse_id = ? AND ws.quantity > 0
+         AND (ws.site_id = ? OR (ws.site_id IS NULL AND ws.project_id = ?)) LIMIT 1`,
+      [cwh.id, siteId, t?.project_id || 0]
+    );
+    if (own) return holder;
+  }
   const [[store]] = await pool.query(
     `SELECT w.id FROM warehouses w JOIN warehouse_stock ws ON ws.warehouse_id = w.id
      WHERE w.type = 'site' AND w.site_id = ? AND ws.quantity > 0 LIMIT 1`,
