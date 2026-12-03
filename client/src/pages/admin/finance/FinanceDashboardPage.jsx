@@ -35,6 +35,11 @@ import GroupedProcurementLedgerModal from '../../../components/finance/GroupedPr
 import ProcurementLedgerPanel from '../../../components/finance/ProcurementLedgerPanel';
 import GroupedVendorPayablesModal from '../../../components/finance/GroupedVendorPayablesModal';
 import { CostSplitLine } from '../../../components/tasks/CostSplitRows';
+import FinanceFilterBar from '../../../components/finance/FinanceFilterBar';
+import FinanceDocumentsPanel from '../../../components/finance/FinanceDocumentsPanel';
+import CompanyProfilesPanel from '../../../components/finance/CompanyProfilesPanel';
+import DocumentUploadModal from '../../../components/finance/DocumentUploadModal';
+import { financeDocsApi } from '../../../api/financeDocsApi';
 
 export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -50,7 +55,18 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
   const [clientPayments, setClientPayments] = useState({ rows: [], summary: {}, total: 0 });
   const [profitability, setProfitability] = useState({ rows: [], summary: {} });
 
-  // Filters
+  // Filters - the Client / Project / Site scope applies to every tab.
+  const [scope, setScope] = useState({ clientId: '', projectId: '', siteId: '' });
+  const [filterOptions, setFilterOptions] = useState({ clients: [], projects: [], sites: [], vendors: [] });
+  const [docTypes, setDocTypes] = useState([]);
+  const [clientPoModal, setClientPoModal] = useState({ isOpen: false, preset: null });
+  useEffect(() => {
+    financeDocsApi.filters().then(setFilterOptions).catch(() => {});
+    financeDocsApi.documents({ type: 'none' }).then((d) => setDocTypes(d.types || [])).catch(() => {});
+  }, []);
+  const scopeParams = useMemo(() => ({
+    clientId: scope.clientId || undefined, projectId: scope.projectId || undefined, siteId: scope.siteId || undefined,
+  }), [scope]);
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -87,32 +103,34 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
       setError(null);
 
       if (activeTab === 'project-costs') {
-        const data = await financeApi.projectCosts();
+        const data = await financeApi.projectCosts({ ...scopeParams });
         setProjectCosts(Array.isArray(data) ? data : []);
       } else if (activeTab === 'actual-expenses') {
         const data = await financeApi.actualExpenses({
+          ...scopeParams,
           category: categoryFilter,
           search: searchTerm,
           pageSize: 50,
         });
         setActualExpenses(data || { rows: [], total: 0 });
       } else if (activeTab === 'budget-vs-actual') {
-        const data = await financeApi.budgetVsActual();
+        const data = await financeApi.budgetVsActual({ ...scopeParams });
         setBudgetVsActual(Array.isArray(data) ? data : []);
       } else if (activeTab === 'procurement-ledger') {
         // The typed Debit/Credit ledger loads itself (ProcurementLedgerPanel).
       } else if (activeTab === 'vendor-payables') {
         const data = await financeApi.vendorPayables({
+          ...scopeParams,
           search: searchTerm,
           status: statusFilter,
           pageSize: 50,
         });
         setVendorPayables(data || { rows: [], summary: {}, total: 0 });
       } else if (activeTab === 'client-payments') {
-        const data = await financeApi.clientPaymentsSummary({ search: searchTerm });
+        const data = await financeApi.clientPaymentsSummary({ ...scopeParams, search: searchTerm });
         setClientPayments(data || { rows: [], summary: {}, total: 0 });
       } else if (activeTab === 'profitability') {
-        const data = await financeApi.profitabilitySummary({ search: searchTerm });
+        const data = await financeApi.profitabilitySummary({ ...scopeParams, search: searchTerm });
         setProfitability(data || { rows: [], summary: {} });
       }
     } catch (err) {
@@ -120,7 +138,7 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, categoryFilter, statusFilter, searchTerm]);
+  }, [activeTab, categoryFilter, statusFilter, searchTerm, scopeParams]);
 
   useEffect(() => {
     loadData();
@@ -313,6 +331,8 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
     { id: 'vendor-payables', label: '5. Vendor Payables' },
     { id: 'client-payments', label: '6. Client Payments' },
     { id: 'profitability', label: '7. Profitability / Financial Summary' },
+    { id: 'documents', label: '8. Documents' },
+    { id: 'company', label: '9. Company Details' },
   ];
 
   return (
@@ -338,7 +358,6 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
             key={tab.id}
             onClick={() => {
               setActiveTab(tab.id);
-              setSearchTerm('');
             }}
             className={`px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors flex items-center ${
               activeTab === tab.id
@@ -350,6 +369,10 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
           </button>
         ))}
       </div>
+
+      {activeTab !== 'company' && (
+        <FinanceFilterBar options={filterOptions} value={scope} onChange={setScope} search={searchTerm} onSearch={setSearchTerm} />
+      )}
 
       {error && (
         <div className="p-4 bg-red-50 text-red-700 rounded-lg text-sm border border-red-200 flex items-center justify-between">
@@ -1155,7 +1178,10 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
       {/* =========================================================================
           TAB 4: PROCUREMENT FINANCE (DEBIT / CREDIT)
          ========================================================================= */}
-      {activeTab === 'procurement-ledger' && <ProcurementLedgerPanel />}
+      {activeTab === 'procurement-ledger' && <ProcurementLedgerPanel scope={scopeParams} globalSearch={searchTerm} />}
+
+      {activeTab === 'documents' && <FinanceDocumentsPanel scope={scope} search={searchTerm} options={filterOptions} />}
+      {activeTab === 'company' && <CompanyProfilesPanel />}
 
       {/* =========================================================================
           TAB 5: VENDOR PAYABLES
@@ -1457,6 +1483,10 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                 Monitor money received from clients across multiple projects and track remaining dues.
               </p>
             </div>
+            <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setClientPoModal({ isOpen: true, preset: { doc_type: 'client_po', project_id: scope.projectId || '', site_id: scope.siteId || '' } })}>
+              <Plus className="h-3.5 w-3.5 mr-1.5" /> Upload Client PO
+            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -1468,6 +1498,8 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                     'Project Name',
                     'Project Code',
                     'Contract Value',
+                    'Client PO Value',
+                    'Advance Received',
                     'Amount Received',
                     'Amount Due',
                     'Status',
@@ -1479,6 +1511,8 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                     r.projectName,
                     r.projectCode,
                     r.contractValue,
+                    r.poValue,
+                    r.advanceReceived,
                     r.amountReceived,
                     r.amountDue,
                     r.paymentStatus,
@@ -1490,14 +1524,27 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
             >
               <Download className="h-3.5 w-3.5 mr-1.5" /> Export Excel/CSV
             </Button>
+            </div>
           </div>
 
           {/* Metric Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg">
               <span className="text-xs text-slate-500 font-medium">Total Client Contract Revenue</span>
               <div className="text-lg font-bold text-slate-900 font-mono mt-0.5">
                 ₹{Number(clientPayments.summary?.totalContractValue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="bg-violet-50 border border-violet-200 p-3 rounded-lg">
+              <span className="text-xs text-violet-700 font-medium">Billable (Client PO value, else contract)</span>
+              <div className="text-lg font-bold text-violet-900 font-mono mt-0.5">
+                ₹{Number(clientPayments.summary?.totalBillable || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="bg-teal-50 border border-teal-200 p-3 rounded-lg">
+              <span className="text-xs text-teal-700 font-medium">Advance Received</span>
+              <div className="text-lg font-bold text-teal-800 font-mono mt-0.5">
+                ₹{Number(clientPayments.summary?.totalAdvance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </div>
             </div>
             <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg">
@@ -1507,7 +1554,7 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
               </div>
             </div>
             <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg">
-              <span className="text-xs text-amber-700 font-medium">Total Client Receivables (Due)</span>
+              <span className="text-xs text-amber-700 font-medium">Pending from Clients</span>
               <div className="text-lg font-bold text-amber-800 font-mono mt-0.5">
                 ₹{Number(clientPayments.summary?.totalDue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </div>
@@ -1531,8 +1578,10 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                     <th className="px-3 py-2.5 text-left">Client Name</th>
                     <th className="px-3 py-2.5 text-left">Project Name</th>
                     <th className="px-3 py-2.5 text-right font-mono">Contract Value (₹)</th>
-                    <th className="px-3 py-2.5 text-right font-mono text-emerald-700">Amount Received (₹)</th>
-                    <th className="px-3 py-2.5 text-right font-mono text-amber-700">Amount Due (₹)</th>
+                    <th className="px-3 py-2.5 text-right font-mono text-violet-700">Client PO (₹)</th>
+                    <th className="px-3 py-2.5 text-right font-mono text-teal-700">Advance (₹)</th>
+                    <th className="px-3 py-2.5 text-right font-mono text-emerald-700">Received (₹)</th>
+                    <th className="px-3 py-2.5 text-right font-mono text-amber-700">Pending (₹)</th>
                     <th className="px-3 py-2.5 text-left">Latest Ref</th>
                     <th className="px-3 py-2.5 text-left">Latest Date</th>
                     <th className="px-3 py-2.5 text-center">Status</th>
@@ -1548,6 +1597,13 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                       </td>
                       <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
                         ₹{r.contractValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono font-bold text-violet-800 whitespace-nowrap">
+                        {r.poValue > 0 ? `₹${r.poValue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '-'}
+                        {r.poCount > 1 && <span className="block text-[10px] font-normal text-slate-500">{r.poCount} POs</span>}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono font-bold text-teal-700 whitespace-nowrap">
+                        {r.advanceReceived > 0 ? `₹${r.advanceReceived.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '-'}
                       </td>
                       <td className="px-3 py-2 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
                         ₹{r.amountReceived.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -1574,7 +1630,14 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                           {r.paymentStatus.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <td className="px-3 py-2 text-right whitespace-nowrap space-x-1">
+                        <Button
+                          size="xs"
+                          variant="secondary"
+                          onClick={() => setClientPoModal({ isOpen: true, preset: { doc_type: 'client_po', project_id: String(r.projectId) } })}
+                        >
+                          Upload PO
+                        </Button>
                         <Button
                           size="xs"
                           onClick={() => setClientPaymentModal({ isOpen: true, project: r })}
@@ -1833,6 +1896,14 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
       />
 
       {/* Record Client Payment Modal */}
+      <DocumentUploadModal
+        isOpen={clientPoModal.isOpen}
+        preset={clientPoModal.preset}
+        options={filterOptions}
+        types={docTypes}
+        onClose={() => setClientPoModal({ isOpen: false, preset: null })}
+        onSaved={() => { setClientPoModal({ isOpen: false, preset: null }); loadData(); }}
+      />
       <RecordClientPaymentModal
         isOpen={clientPaymentModal.isOpen}
         onClose={() => setClientPaymentModal({ isOpen: false, project: null })}

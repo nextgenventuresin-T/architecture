@@ -48,7 +48,7 @@ function exportCsv(rows) {
  * machine allocation / usage / rental - each with source, destination, quantity, actual value,
  * and the Debit / Credit account it moves. Click any entry to open its source transaction.
  */
-export default function ProcurementLedgerPanel() {
+export default function ProcurementLedgerPanel({ scope = {}, globalSearch = '' }) {
   const [type, setType] = useState('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -60,11 +60,11 @@ export default function ProcurementLedgerPanel() {
   const load = useCallback(() => {
     setLoading(true);
     financeApi
-      .procurementLedger({ type: type === 'all' ? undefined : type, search: search || undefined, page, pageSize: 25 })
+      .procurementLedger({ ...scope, type: type === 'all' ? undefined : type, search: search || globalSearch || undefined, page, pageSize: 25 })
       .then((d) => { setData(d); setError(null); })
       .catch((e) => setError(toApiError(e)))
       .finally(() => setLoading(false));
-  }, [type, search, page]);
+  }, [type, search, page, scope, globalSearch]);
 
   useEffect(() => { load(); }, [load]);
 

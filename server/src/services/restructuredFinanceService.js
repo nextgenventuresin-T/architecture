@@ -68,9 +68,13 @@ function materialActualSql(dwuWhere, expenseWhere) {
 // TAB 1: PROJECT COST SUMMARY
 // Project, Site, Material Cost, Labour Cost, Machine/Tool Cost, Misc Cost, Total Actual, Budget, Remaining, Util %
 // =========================================================================
-async function getProjectCosts({ projectId, siteId } = {}) {
+async function getProjectCosts({ projectId, siteId, clientId } = {}) {
   const where = ['p.is_archived = 0'];
   const params = [];
+  if (clientId) {
+    where.push('p.client_id = ?');
+    params.push(Number(clientId));
+  }
   if (projectId) {
     where.push('p.id = ?');
     params.push(Number(projectId));
@@ -183,7 +187,7 @@ async function getProjectCosts({ projectId, siteId } = {}) {
 // TAB 2: ACTUAL EXPENSES
 // Date, Project, Site, Task, Category, Material, Quantity, Cost/Unit, Labour, Machines, Misc, Amount, Updated By, Source Transaction
 // =========================================================================
-async function getActualExpenses({ projectId, siteId, taskId, category, dateFrom, dateTo, search, page = 1, pageSize = 25 } = {}) {
+async function getActualExpenses({ projectId, siteId, taskId, clientId, category, dateFrom, dateTo, search, page = 1, pageSize = 25 } = {}) {
   // We union real records from:
   // 1. Material consumption (daily_work_updates)
   // 2. Worker labour logs (task_worker_logs)
@@ -347,6 +351,7 @@ async function getActualExpenses({ projectId, siteId, taskId, category, dateFrom
 
   const filters = [];
   const params = [];
+  if (clientId) { filters.push('t.project_id IN (SELECT id FROM projects WHERE client_id = ?)'); params.push(Number(clientId)); }
   if (projectId) {
     filters.push('t.project_id = ?');
     params.push(Number(projectId));
@@ -424,9 +429,13 @@ async function getActualExpenses({ projectId, siteId, taskId, category, dateFrom
 // TAB 3: BUDGET VS ACTUAL
 // Project, Site, Task, Admin Budget, Material (Budget/Actual), Labour (Budget/Actual), Machine (Budget/Actual), Misc (Budget/Actual), Total (Budget/Actual), Remaining, Variance, Util %, Status, Excess Info
 // =========================================================================
-async function getBudgetVsActual({ projectId, siteId, taskId } = {}) {
+async function getBudgetVsActual({ projectId, siteId, taskId, clientId } = {}) {
   const where = ['p.is_archived = 0'];
   const params = [];
+  if (clientId) {
+    where.push('p.client_id = ?');
+    params.push(Number(clientId));
+  }
   if (projectId) {
     where.push('p.id = ?');
     params.push(Number(projectId));
@@ -509,7 +518,7 @@ async function getBudgetVsActual({ projectId, siteId, taskId } = {}) {
 
   // Costs booked to a project / site but to NO task (e.g. freight on site-pool material) are in
   // the Project Cost Summary; show them here as one row per site so both tabs add up the same.
-  const summary = await getProjectCosts({ projectId, siteId });
+  const summary = await getProjectCosts({ projectId, siteId, clientId });
   const key = (p, s) => `${p}:${s || 0}`;
   const sums = new Map();
   for (const t of taskRows) {
@@ -907,10 +916,11 @@ function ledgerUnionSql() {
   `;
 }
 
-async function getProcurementLedger({ projectId, siteId, taskId, type, search, page = 1, pageSize = 25 } = {}) {
+async function getProcurementLedger({ projectId, siteId, taskId, clientId, type, search, page = 1, pageSize = 25 } = {}) {
   const offset = (page - 1) * pageSize;
   const filters = [];
   const params = [];
+  if (clientId) { filters.push('t.project_id IN (SELECT id FROM projects WHERE client_id = ?)'); params.push(Number(clientId)); }
   if (projectId) { filters.push('t.project_id = ?'); params.push(Number(projectId)); }
   if (siteId) { filters.push('t.site_id = ?'); params.push(Number(siteId)); }
   if (taskId) { filters.push('t.task_id = ?'); params.push(Number(taskId)); }
@@ -1073,7 +1083,7 @@ async function getLedgerEntryDetail({ type, id }) {
 // TAB 5: VENDOR PAYABLES
 // Vendor, Purchase Date, Invoice/Bill, Project/Site, Material, Quantity, Cost/Unit, Total, Paid, Due, Status, History
 // =========================================================================
-async function getVendorPayables({ vendorId, search, status, page = 1, pageSize = 25 } = {}) {
+async function getVendorPayables({ vendorId, projectId, siteId, clientId, search, status, page = 1, pageSize = 25 } = {}) {
   // A payable exists once a purchase is approved. (The previous condition mixed AND/OR without
   // parentheses, which let cancelled vendor requests through.) Owned-machine allocations are not purchases.
   const where = [
@@ -1091,6 +1101,9 @@ async function getVendorPayables({ vendorId, search, status, page = 1, pageSize 
     where.push('pr.payment_status = ?');
     params.push(status);
   }
+  if (projectId) { where.push('pr.project_id = ?'); params.push(Number(projectId)); }
+  if (siteId) { where.push('pr.site_id = ?'); params.push(Number(siteId)); }
+  if (clientId) { where.push('pr.project_id IN (SELECT id FROM projects WHERE client_id = ?)'); params.push(Number(clientId)); }
   if (search) {
     where.push('(v.name LIKE ? OR pr.invoice_number LIKE ? OR pr.bill_reference LIKE ? OR pr.request_number LIKE ? OR m.name LIKE ?)');
     params.push(...Array(5).fill(`%${search}%`));
@@ -1296,6 +1309,9 @@ async function getClientPaymentsSummary({ clientId, projectId, search, page = 1,
       c.id AS client_id, c.name AS client_name,
       COALESCE(p.client_contract_value, p.estimated_budget, 0) AS contract_value,
       COALESCE((SELECT SUM(amount) FROM client_payments cp WHERE cp.project_id = p.id), 0) AS amount_received,
+      COALESCE((SELECT SUM(amount) FROM client_payments cp WHERE cp.project_id = p.id AND cp.is_advance = 1), 0) AS advance_received,
+      COALESCE((SELECT SUM(fd.amount) FROM finance_documents fd WHERE fd.project_id = p.id AND fd.doc_type = 'client_po'), 0) AS po_value,
+      (SELECT COUNT(*) FROM finance_documents fd WHERE fd.project_id = p.id AND fd.doc_type = 'client_po') AS po_count,
       (
         SELECT cp.payment_reference FROM client_payments cp
         WHERE cp.project_id = p.id ORDER BY cp.payment_date DESC, cp.id DESC LIMIT 1
@@ -1316,6 +1332,9 @@ async function getClientPaymentsSummary({ clientId, projectId, search, page = 1,
   const summaryQuery = `
     SELECT
       SUM(COALESCE(p.client_contract_value, p.estimated_budget, 0)) AS total_contract_value,
+      SUM(COALESCE(NULLIF((SELECT SUM(fd.amount) FROM finance_documents fd WHERE fd.project_id = p.id AND fd.doc_type = 'client_po'), 0),
+                   p.client_contract_value, p.estimated_budget, 0)) AS total_billable,
+      SUM(COALESCE((SELECT SUM(amount) FROM client_payments cp WHERE cp.project_id = p.id AND cp.is_advance = 1), 0)) AS total_advance,
       SUM(COALESCE((SELECT SUM(amount) FROM client_payments cp WHERE cp.project_id = p.id), 0)) AS total_received,
       COUNT(*) AS total_count
     FROM projects p
@@ -1325,16 +1344,21 @@ async function getClientPaymentsSummary({ clientId, projectId, search, page = 1,
   const [summaryRows] = await pool.query(summaryQuery, params);
   const totalContractValue = Number(num(summaryRows[0]?.total_contract_value).toFixed(2));
   const totalReceived = Number(num(summaryRows[0]?.total_received).toFixed(2));
-  const totalDue = Number(Math.max(0, totalContractValue - totalReceived).toFixed(2));
+  // Pending is measured against the client's purchase order(s) when there are any.
+  const totalBillable = Number(num(summaryRows[0]?.total_billable).toFixed(2));
+  const totalAdvance = Number(num(summaryRows[0]?.total_advance).toFixed(2));
+  const totalDue = Number(Math.max(0, totalBillable - totalReceived).toFixed(2));
   const total = Number(summaryRows[0]?.total_count || 0);
 
   return {
     rows: rows.map((r) => {
       const contractValue = Number(num(r.contract_value).toFixed(2));
+      const poValue = Number(num(r.po_value).toFixed(2));
+      const billable = poValue > 0 ? poValue : contractValue;
       const received = Number(num(r.amount_received).toFixed(2));
-      const due = Number(Math.max(0, contractValue - received).toFixed(2));
+      const due = Number(Math.max(0, billable - received).toFixed(2));
       let status = 'pending';
-      if (received >= contractValue && contractValue > 0) status = 'paid';
+      if (received >= billable && billable > 0) status = 'paid';
       else if (received > 0) status = 'partially_paid';
 
       return {
@@ -1344,6 +1368,10 @@ async function getClientPaymentsSummary({ clientId, projectId, search, page = 1,
         projectName: r.project_name,
         projectCode: r.project_code,
         contractValue,
+        poValue,
+        poCount: Number(r.po_count || 0),
+        billableValue: billable,
+        advanceReceived: Number(num(r.advance_received).toFixed(2)),
         amountReceived: received,
         amountDue: due,
         paymentStatus: status,
@@ -1353,6 +1381,8 @@ async function getClientPaymentsSummary({ clientId, projectId, search, page = 1,
     }),
     summary: {
       totalContractValue,
+      totalBillable,
+      totalAdvance,
       totalReceived,
       totalDue,
     },
@@ -1364,7 +1394,7 @@ async function getClientPaymentsSummary({ clientId, projectId, search, page = 1,
 /**
  * Record payment received from client
  */
-async function recordClientPayment({ clientId, projectId, amount, paymentDate, paymentReference, invoiceReference, paymentMethod = 'bank_transfer', notes }, userId) {
+async function recordClientPayment({ clientId, projectId, amount, paymentDate, paymentReference, invoiceReference, paymentMethod = 'bank_transfer', notes, isAdvance, documentId }, userId) {
   const payAmount = Number(amount);
   if (!(payAmount > 0)) throw ApiError.badRequest('Enter a valid received amount greater than zero.');
 
@@ -1375,8 +1405,8 @@ async function recordClientPayment({ clientId, projectId, amount, paymentDate, p
 
   const [result] = await pool.query(
     `INSERT INTO client_payments
-      (client_id, project_id, invoice_reference, payment_reference, payment_date, amount, payment_method, payment_status, notes, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'received', ?, ?)`,
+      (client_id, project_id, invoice_reference, payment_reference, payment_date, amount, payment_method, payment_status, notes, created_by, is_advance, document_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'received', ?, ?, ?, ?)`,
     [
       actualClientId,
       projectId,
@@ -1387,6 +1417,8 @@ async function recordClientPayment({ clientId, projectId, amount, paymentDate, p
       paymentMethod,
       notes || null,
       userId || null,
+      isAdvance === true || isAdvance === 'true' || isAdvance === 1 || isAdvance === '1' ? 1 : 0,
+      documentId ? Number(documentId) : null,
     ]
   );
 

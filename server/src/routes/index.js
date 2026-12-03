@@ -29,6 +29,7 @@ const labourRoutes = require('./labourRoutes');
 const staffPortalRoutes = require('./staffPortalRoutes');
 const importRoutes = require('./importRoutes');
 const siteReceivingRoutes = require('./siteReceivingRoutes');
+const financeDocsRoutes = require('./financeDocsRoutes');
 
 const router = express.Router();
 
@@ -45,7 +46,6 @@ router.get('/health', async (req, res) => {
       status: 'ok', time: new Date().toISOString(), build: '2026-11-18h',
       startedAt: startup.startedAt, schemaMissing: missing, migrationErrors: startup.migrationErrors,
       recentErrors: require('../middleware/errorHandler').recentErrors,
-
     },
   });
 });
@@ -82,6 +82,7 @@ router.use('/staff-attendance', staffPortalRoutes.staff);
 router.use('/imports', importRoutes);
 // Site Engineers / Project Managers receive Admin's deliveries to their sites.
 router.use('/site-receiving', siteReceivingRoutes);
+router.use('/finance-docs', financeDocsRoutes);
 
 // Future ERP modules mount here, one per interface.
 
