@@ -79,6 +79,8 @@ import SettingsPage from '../pages/admin/settings/SettingsPage';
 import NotificationsPage from '../pages/admin/notifications/NotificationsPage';
 import NotFoundPage from '../pages/NotFoundPage';
 import ProtectedRoute from './ProtectedRoute';
+import SharedDocumentPage from '../pages/public/SharedDocumentPage';
+import HrPayrollPage from '../pages/hr/HrPayrollPage';
 import { ROLES } from '../config/roles';
 import { ADMIN_MODULES } from '../config/navigation';
 
@@ -89,6 +91,8 @@ export default function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/unauthorised" element={<UnauthorisedPage />} />
+      {/* Shared invoice / purchase order / payslip - private link, no sign-in. */}
+      <Route path="/share/:token" element={<SharedDocumentPage />} />
 
       {/* Admin area: one guarded layout, every module nested inside it. Admin only -
           a Project Manager works in /pm, scoped to their own projects and sites. */}
@@ -315,6 +319,7 @@ export default function AppRoutes() {
           {/* Every login: own attendance (check in / out) and leave. */}
           <Route path="my-portal" element={<MyPortalPage />} />
           {role === ROLES.HR && <Route path="staff-attendance" element={<StaffAttendancePage />} />}
+          {role === ROLES.HR && <Route path="payroll" element={<HrPayrollPage />} />}
           {/* Site Engineers receive Admin's deliveries to their sites (scoped by the API). */}
           {role === ROLES.EMPLOYEE && <Route path="receive-materials" element={<SiteReceivingPage basePath="/employee" />} />}
           {/* Site Engineers log daily work on their sites (scoped by the API). */}

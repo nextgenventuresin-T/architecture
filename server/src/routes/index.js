@@ -30,6 +30,7 @@ const staffPortalRoutes = require('./staffPortalRoutes');
 const importRoutes = require('./importRoutes');
 const siteReceivingRoutes = require('./siteReceivingRoutes');
 const financeDocsRoutes = require('./financeDocsRoutes');
+const payrollRoutes = require('./payrollRoutes');
 
 const router = express.Router();
 
@@ -83,6 +84,14 @@ router.use('/imports', importRoutes);
 // Site Engineers / Project Managers receive Admin's deliveries to their sites.
 router.use('/site-receiving', siteReceivingRoutes);
 router.use('/finance-docs', financeDocsRoutes);
+router.use('/payroll', payrollRoutes);
+
+// Shared bill / payslip: anyone holding the private link (random 256-bit token, expires) can view it.
+router.get('/public/share/:token', require('../utils/asyncHandler')(async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.json({ success: true, data: await require('../services/billsService').resolveShareLink(req.params.token) });
+}));
 
 // Future ERP modules mount here, one per interface.
 

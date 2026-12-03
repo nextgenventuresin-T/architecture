@@ -75,4 +75,20 @@ router.get('/documents/:id/file', idRule, validate, asyncHandler(async (req, res
   res.send(f.data);
 }));
 
+// ---- Bills made in the ERP: sales tax invoices, advance invoices, vendor purchase orders.
+//   GET /bills  GET /bills/next-number?kind=&companyId=  GET /bills/:id  POST /bills  PUT /bills/:id
+//   DELETE /bills/:id  POST /bills/:id/share  (private link, 30 days)
+const bills = require('../services/billsService');
+router.get('/bills', asyncHandler(async (req, res) => ok(res, await bills.listBills(req.query))));
+router.get('/bills/next-number', asyncHandler(async (req, res) => ok(res, await bills.nextNumber(req.query.kind, req.query.companyId))));
+router.get('/bills/:id', idRule, validate, asyncHandler(async (req, res) => ok(res, await bills.getBill(req.params.id))));
+router.post('/bills', canManage, asyncHandler(async (req, res) => ok(res, await bills.saveBill(null, req.body, req.user?.id), 201)));
+router.put('/bills/:id', canManage, idRule, validate,
+  asyncHandler(async (req, res) => ok(res, await bills.saveBill(req.params.id, req.body, req.user?.id))));
+router.delete('/bills/:id', canManage, idRule, validate, asyncHandler(async (req, res) => ok(res, await bills.deleteBill(req.params.id))));
+router.post('/bills/:id/share', canManage, idRule, validate, asyncHandler(async (req, res) => {
+  await bills.getBill(req.params.id);
+  ok(res, await bills.createShareLink('bill', req.params.id, req.user?.id, req.body?.days));
+}));
+
 module.exports = router;

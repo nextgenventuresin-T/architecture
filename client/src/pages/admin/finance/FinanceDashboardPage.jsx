@@ -38,6 +38,9 @@ import { CostSplitLine } from '../../../components/tasks/CostSplitRows';
 import FinanceFilterBar from '../../../components/finance/FinanceFilterBar';
 import FinanceDocumentsPanel from '../../../components/finance/FinanceDocumentsPanel';
 import CompanyProfilesPanel from '../../../components/finance/CompanyProfilesPanel';
+import BillsPanel from '../../../components/finance/BillsPanel';
+import EmployeePayrollPanel from '../../../components/finance/EmployeePayrollPanel';
+import LabourPayrollPanel from '../../../components/finance/LabourPayrollPanel';
 import DocumentUploadModal from '../../../components/finance/DocumentUploadModal';
 import { financeDocsApi } from '../../../api/financeDocsApi';
 
@@ -331,8 +334,11 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
     { id: 'vendor-payables', label: '5. Vendor Payables' },
     { id: 'client-payments', label: '6. Client Payments' },
     { id: 'profitability', label: '7. Profitability / Financial Summary' },
-    { id: 'documents', label: '8. Documents' },
-    { id: 'company', label: '9. Company Details' },
+    { id: 'bills', label: '8. Invoices & POs' },
+    { id: 'documents', label: '9. Documents' },
+    { id: 'employee-payroll', label: '10. Company Employee Finance' },
+    { id: 'labour-payroll', label: '11. Daily Wages Worker Finance' },
+    { id: 'company', label: '12. Company Details' },
   ];
 
   return (
@@ -370,7 +376,7 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
         ))}
       </div>
 
-      {activeTab !== 'company' && (
+      {!['company', 'employee-payroll', 'labour-payroll'].includes(activeTab) && (
         <FinanceFilterBar options={filterOptions} value={scope} onChange={setScope} search={searchTerm} onSearch={setSearchTerm} />
       )}
 
@@ -1182,6 +1188,9 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
 
       {activeTab === 'documents' && <FinanceDocumentsPanel scope={scope} search={searchTerm} options={filterOptions} />}
       {activeTab === 'company' && <CompanyProfilesPanel />}
+      {activeTab === 'bills' && <BillsPanel scope={scope} search={searchTerm} options={filterOptions} />}
+      {activeTab === 'employee-payroll' && <EmployeePayrollPanel />}
+      {activeTab === 'labour-payroll' && <LabourPayrollPanel />}
 
       {/* =========================================================================
           TAB 5: VENDOR PAYABLES

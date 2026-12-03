@@ -17,6 +17,14 @@ export const financeDocsApi = {
   deleteDocument: (id) => axiosClient.delete(`/finance-docs/documents/${id}`).then(data),
   /** The file as a Blob (sent with the signed-in user's token). */
   documentFile: (id) => axiosClient.get(`/finance-docs/documents/${id}/file`, { responseType: 'blob' }).then((r) => r.data),
+  // Bills made in the ERP (sales tax invoice, advance invoice, vendor purchase order).
+  bills: (params) => axiosClient.get('/finance-docs/bills', { params }).then(data),
+  bill: (id) => axiosClient.get(`/finance-docs/bills/${id}`).then(data),
+  nextBillNumber: (kind, companyId) => axiosClient.get('/finance-docs/bills/next-number', { params: { kind, companyId } }).then(data),
+  createBill: (payload) => axiosClient.post('/finance-docs/bills', payload).then(data),
+  updateBill: (id, payload) => axiosClient.put(`/finance-docs/bills/${id}`, payload).then(data),
+  deleteBill: (id) => axiosClient.delete(`/finance-docs/bills/${id}`).then(data),
+  shareBill: (id) => axiosClient.post(`/finance-docs/bills/${id}/share`, {}).then(data),
 };
 
 /** Save a Blob to the user's device. */

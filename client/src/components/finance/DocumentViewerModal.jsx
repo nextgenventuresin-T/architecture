@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Printer, FileText } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import Alert from '../ui/Alert';
 import { financeDocsApi, saveBlob } from '../../api/financeDocsApi';
 import { toApiError } from '../../api/axiosClient';
+import BillTemplate from './docs/BillTemplate';
+import DocumentActions from './docs/DocumentActions';
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
@@ -18,10 +20,25 @@ export default function DocumentViewerModal({ docs, index, onIndex, onClose }) {
   const [url, setUrl] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [bill, setBill] = useState(null);
+  const billRef = useRef(null);
+
+  // A bill made in the ERP is shown in its printed format instead of a file.
+  useEffect(() => {
+    setBill(null);
+    if (!doc?.billId) return undefined;
+    let alive = true;
+    setLoading(true);
+    financeDocsApi.bill(doc.billId)
+      .then((b) => alive && setBill(b))
+      .catch((e) => alive && setError(toApiError(e)))
+      .finally(() => alive && setLoading(false));
+    return () => { alive = false; };
+  }, [doc?.billId]);
 
   useEffect(() => {
     setBlob(null); setError(null);
-    if (!doc?.hasFile) { setUrl(null); return undefined; }
+    if (!doc?.hasFile || doc?.billId) { setUrl(null); return undefined; }
     let alive = true;
     let objectUrl = null;
     setLoading(true);
@@ -66,15 +83,29 @@ export default function DocumentViewerModal({ docs, index, onIndex, onClose }) {
               Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
+          {doc.billId ? (bill && (
+            <DocumentActions targetRef={billRef} fileName={`${bill.kindLabel} ${bill.billNumber}`}
+              createLink={() => financeDocsApi.shareBill(bill.id)}
+              recipient={{ phone: bill.party?.phone, email: bill.party?.email, name: bill.party?.name }}
+              subject={`${bill.kindLabel} ${bill.billNumber} from ${bill.company?.name || 'us'}`}
+              onError={(m) => setError(m ? { message: m } : null)} />
+          )) : (
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" disabled={!url} onClick={print}><Printer className="h-4 w-4" aria-hidden="true" /> Print</Button>
             <Button size="sm" disabled={!blob} onClick={() => saveBlob(blob, doc.fileName)}><Download className="h-4 w-4" aria-hidden="true" /> Download</Button>
           </div>
+          )}
         </div>
       )}
     >
       {error && <Alert tone="error" className="mb-3">{error.message}</Alert>}
-      {!doc.hasFile ? (
+      {doc.billId ? (
+        bill ? (
+          <div className="max-h-[70vh] overflow-auto rounded-lg border border-line bg-slate-100 p-3">
+            <div className="mx-auto w-[794px] shadow-sm"><BillTemplate ref={billRef} bill={bill} /></div>
+          </div>
+        ) : <div className="h-[70vh] animate-pulse rounded-lg bg-slate-100" />
+      ) : !doc.hasFile ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center text-sm text-ink-subtle">
           <FileText className="h-10 w-10" aria-hidden="true" />
           No file attached to this document. {doc.notes ? `Notes: ${doc.notes}` : ''}

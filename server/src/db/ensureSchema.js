@@ -22,6 +22,7 @@ const STARTUP_MIGRATIONS = [
   '20261120_site_engineer_role',
   '20261203_receipt_challan',
   '20261204_finance_documents',
+  '20261205_bills_payroll',
   // One-time data reset (marked done in data_resets; never runs twice).
   '20261120_clear_procurement_movements_stock',
   '20261201_clear_daily_logs_jll_labour',
@@ -45,6 +46,8 @@ const REQUIRED_COLUMNS = [
   ['procurement_requests', 'units_per_purchase_unit'],
   ['procurement_receipts', 'challan_number'], ['material_movements', 'challan_number'],
   ['company_profiles', 'gstin'], ['finance_documents', 'file_data'], ['client_payments', 'is_advance'],
+  ['finance_bills', 'items'], ['finance_documents', 'bill_id'], ['payslips', 'net_pay'], ['employees', 'pay_basic'],
+  ['contractor_workers', 'monthly_salary'], ['company_labour_payments', 'amount'], ['share_links', 'token'],
 ];
 
 async function missingColumns() {

@@ -8,6 +8,7 @@ import { financeDocsApi, saveBlob } from '../../api/financeDocsApi';
 import { toApiError } from '../../api/axiosClient';
 import DocumentUploadModal from './DocumentUploadModal';
 import DocumentViewerModal from './DocumentViewerModal';
+import BillEditorModal from './docs/BillEditorModal';
 
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 const TYPE_TONE = {
@@ -28,6 +29,7 @@ export default function FinanceDocumentsPanel({ scope, search, options, canManag
   const [banner, setBanner] = useState(null);
   const [upload, setUpload] = useState({ open: false, doc: null, preset: null });
   const [viewIndex, setViewIndex] = useState(null);
+  const [billEdit, setBillEdit] = useState(null); // { bill, companies }
 
   const load = useCallback(() => {
     setLoading(true);
@@ -59,6 +61,12 @@ export default function FinanceDocumentsPanel({ scope, search, options, canManag
       await financeDocsApi.deleteDocument(d.id);
       setBanner({ tone: 'success', message: 'Document deleted.' });
       load();
+    } catch (e) { setBanner({ tone: 'error', message: toApiError(e).message }); }
+  }
+  async function editBill(d) {
+    try {
+      const [bill, companies] = await Promise.all([financeDocsApi.bill(d.billId), financeDocsApi.companies()]);
+      setBillEdit({ bill, companies });
     } catch (e) { setBanner({ tone: 'error', message: toApiError(e).message }); }
   }
   async function download(d) {
@@ -115,13 +123,13 @@ export default function FinanceDocumentsPanel({ scope, search, options, canManag
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">
                         {[d.docDate ? String(d.docDate).slice(0, 10) : null, d.siteName, d.vendorName, d.title && d.docNumber ? d.title : null,
-                          d.fileName || 'no file', d.createdByName ? `by ${d.createdByName}` : null].filter(Boolean).join(' · ')}
+                          d.billId ? 'made in ERP' : d.fileName || 'no file', d.createdByName ? `by ${d.createdByName}` : null].filter(Boolean).join(' · ')}
                       </p>
                     </button>
                     <div className="flex items-center gap-1">
                       <IconBtn label="View" onClick={() => setViewIndex(flat.indexOf(d))}><Eye className="h-4 w-4" /></IconBtn>
                       {d.hasFile && <IconBtn label="Download" onClick={() => download(d)}><Download className="h-4 w-4" /></IconBtn>}
-                      {canManage && <IconBtn label="Edit" onClick={() => setUpload({ open: true, doc: d, preset: null })}><Pencil className="h-4 w-4" /></IconBtn>}
+                      {canManage && <IconBtn label="Edit" onClick={() => (d.billId ? editBill(d) : setUpload({ open: true, doc: d, preset: null }))}><Pencil className="h-4 w-4" /></IconBtn>}
                       {canManage && <IconBtn label="Delete" onClick={() => remove(d)} danger><Trash2 className="h-4 w-4" /></IconBtn>}
                     </div>
                   </li>
@@ -141,6 +149,10 @@ export default function FinanceDocumentsPanel({ scope, search, options, canManag
         onClose={() => setUpload({ open: false, doc: null, preset: null })}
         onSaved={() => { setUpload({ open: false, doc: null, preset: null }); setBanner({ tone: 'success', message: 'Document saved.' }); load(); }}
       />
+      {billEdit && (
+        <BillEditorModal bill={billEdit.bill} options={options} companies={billEdit.companies} onClose={() => setBillEdit(null)}
+          onSaved={(b) => { setBillEdit(null); setBanner({ tone: 'success', message: `${b.kindLabel} ${b.billNumber} saved.` }); load(); }} />
+      )}
       <DocumentViewerModal docs={flat} index={viewIndex} onIndex={setViewIndex} onClose={() => setViewIndex(null)} />
     </Card>
   );

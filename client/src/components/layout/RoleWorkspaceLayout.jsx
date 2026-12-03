@@ -43,6 +43,7 @@ const ROLE_MODULES = {
     myPortalFor('/hr'),
     { label: 'Human Resources', path: '/hr', permission: 'hr:view' },
     { label: 'Staff Attendance & Leave', path: '/hr/staff-attendance' },
+    { label: 'Payroll', path: '/hr/payroll' },
     approvalsFor('/hr'),
     reportsFor('/hr'),
   ],

@@ -61,7 +61,7 @@ async function updateProfile(id, payload) {
 }
 
 const DOC_SELECT = `
-  SELECT d.id, d.doc_type, d.title, d.doc_number, d.doc_date, d.client_id, d.project_id, d.site_id, d.vendor_id,
+  SELECT d.id, d.bill_id, d.doc_type, d.title, d.doc_number, d.doc_date, d.client_id, d.project_id, d.site_id, d.vendor_id,
          d.amount, d.notes, d.file_name, d.file_type, d.file_size, d.created_at, d.updated_at,
          c.name AS client_name, p.name AS project_name, p.code AS project_code, s.name AS site_name,
          v.name AS vendor_name, u.full_name AS created_by_name,
@@ -74,7 +74,7 @@ const DOC_SELECT = `
   LEFT JOIN users u ON u.id = d.created_by`;
 
 const toDoc = (r) => ({
-  id: r.id, docType: r.doc_type, docTypeLabel: DOC_TYPES[r.doc_type] || r.doc_type,
+  id: r.id, billId: r.bill_id || null, docType: r.doc_type, docTypeLabel: DOC_TYPES[r.doc_type] || r.doc_type,
   title: r.title, docNumber: r.doc_number, docDate: r.doc_date,
   clientId: r.client_id, clientName: r.client_name, projectId: r.project_id, projectName: r.project_name,
   projectCode: r.project_code, siteId: r.site_id, siteName: r.site_name, vendorId: r.vendor_id, vendorName: r.vendor_name,
@@ -229,8 +229,9 @@ async function updateDocument(id, payload, file) {
 }
 
 async function deleteDocument(id) {
-  const [[row]] = await pool.query('SELECT id FROM finance_documents WHERE id = ?', [id]);
+  const [[row]] = await pool.query('SELECT id, bill_id FROM finance_documents WHERE id = ?', [id]);
   if (!row) throw ApiError.notFound('Document not found.');
+  if (row.bill_id) return require('./billsService').deleteBill(row.bill_id);
   // Advances recorded with it stay as client payments, unlinked.
   await pool.query('UPDATE client_payments SET document_id = NULL WHERE document_id = ?', [id]);
   await pool.query('DELETE FROM finance_documents WHERE id = ?', [id]);
