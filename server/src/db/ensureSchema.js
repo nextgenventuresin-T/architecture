@@ -26,6 +26,7 @@ const STARTUP_MIGRATIONS = [
   '20261201_clear_daily_logs_jll_labour',
   '20261201_jll_material_site_pool',
   '20261203_pr90077_transport',
+  '20261203_pr90077_to_site_store',
 ];
 
 const startup = { startedAt: new Date().toISOString(), migrationErrors: [] };

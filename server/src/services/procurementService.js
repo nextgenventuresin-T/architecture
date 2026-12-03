@@ -1993,6 +1993,16 @@ async function receive(id, payload, userId, hrScope, options = {}) {
     // Where the stock lands.
     let targetWarehouseId = request.destination_warehouse_id
       || (request.procurement_kind === 'central_purchase' ? await getCentralWarehouseId() : null);
+    // The site this delivery is at: its own, or - a "General Site" request - the project's only site.
+    let deliverySiteId = request.site_id || null;
+    if (!deliverySiteId && request.project_id) {
+      const [projectSites] = await conn.query('SELECT id FROM sites WHERE project_id = ?', [request.project_id]);
+      if (projectSites.length === 1) deliverySiteId = projectSites[0].id;
+    }
+    // Received by the site's Project Manager / Site Engineer: it is in that site's Site Store.
+    if (!targetWarehouseId && deliverySiteId && require('./siteReceiverScope').isSiteReceiverRole(hrScope)) {
+      targetWarehouseId = (await warehouseModel.ensureSiteStore(Number(deliverySiteId)))?.id || null;
+    }
     if (!targetWarehouseId && request.project_id) {
       if (request.site_id) {
         const site = await siteModel.findById(request.site_id).catch(() => null);
@@ -2020,7 +2030,7 @@ async function receive(id, payload, userId, hrScope, options = {}) {
         material_id: request.material_id,
         warehouse_id: targetWarehouseId,
         project_id: request.project_id || null,
-        site_id: request.site_id || null,
+        site_id: request.site_id || deliverySiteId || null,
         quantity: receivedQuantity,
         unit: request.unit,
         reference: request.po_number || request.request_number,
