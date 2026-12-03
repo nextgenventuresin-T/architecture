@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { PackageCheck, Truck, ShieldCheck, Inbox } from 'lucide-react';
+import { PackageCheck, Truck, ShieldCheck, Inbox, FileText, Pencil } from 'lucide-react';
 import PageHeader from '../../components/layout/PageHeader';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
@@ -12,7 +12,7 @@ import { InputField, SelectField, TextAreaField } from '../../components/ui/Fiel
 import useAsync from '../../hooks/useAsync';
 import { siteReceivingApi } from '../../api/siteReceivingApi';
 import { toApiError } from '../../api/axiosClient';
-import { formatDate, formatNumber, todayIso } from '../../utils/format';
+import { formatDate, formatNumber, formatCurrency, todayIso } from '../../utils/format';
 
 const KIND_LABEL = { movement: 'From Central Warehouse', vendor_order: 'Vendor delivery' };
 
@@ -27,6 +27,8 @@ const KIND_LABEL = { movement: 'From Central Warehouse', vendor_order: 'Vendor d
  */
 export default function SiteReceivingPage({ basePath = '/employee' }) {
   const { data, isLoading, error, reload } = useAsync(() => siteReceivingApi.incoming(), []);
+  const received = useAsync(() => siteReceivingApi.received(), []);
+  const [editing, setEditing] = useState(null);
   const [siteFilter, setSiteFilter] = useState('all');
   const [active, setActive] = useState(null);
   const [banner, setBanner] = useState(null);
@@ -111,10 +113,24 @@ export default function SiteReceivingPage({ basePath = '/employee' }) {
         </Card>
       )}
 
+      {!isLoading && !error && sites.length > 0 && (
+        <ReceivedList
+          rows={(received.data ?? []).filter((r) => siteFilter === 'all' || String(r.site?.id) === siteFilter)}
+          loading={received.isLoading}
+          error={received.error}
+          onEdit={(r) => { setBanner(null); setEditing(r); }}
+        />
+      )}
+
       <ReceiveDialog
         delivery={active}
         onClose={() => setActive(null)}
-        onDone={(msg) => { setActive(null); setBanner({ tone: 'success', message: msg }); reload(); }}
+        onDone={(msg) => { setActive(null); setBanner({ tone: 'success', message: msg }); reload(); received.reload(); }}
+      />
+      <EditReceivedDialog
+        row={editing}
+        onClose={() => setEditing(null)}
+        onDone={(msg) => { setEditing(null); setBanner({ tone: 'success', message: msg }); received.reload(); }}
       />
     </>
   );
@@ -237,6 +253,127 @@ function ReceiveDialog({ delivery, onClose, onDone }) {
         )}
         <p className="flex items-center gap-1.5 text-xs text-ink-subtle">
           <Truck className="h-3.5 w-3.5" aria-hidden="true" /> Stock is added to the site only when you confirm, and each delivery can be received only once.
+        </p>
+      </form>
+    </Modal>
+  );
+}
+
+/** Already received: add the challan no. / transport (vehicle) cost forgotten at receiving. */
+function ReceivedList({ rows, loading, error, onEdit }) {
+  const missing = rows.filter((r) => !r.challanNumber || !(r.transportCost > 0)).length;
+  return (
+    <Card className="mt-6">
+      <CardHeader
+        title="Received - challan & transport cost"
+        description={`Deliveries received in the last 120 days. Forgot the challan no. or vehicle cost? Add it here.${missing ? ` ${missing} missing something.` : ''}`}
+      />
+      {error ? (
+        <CardBody><Alert tone="error">{error.message}</Alert></CardBody>
+      ) : loading ? (
+        <CardBody><Skeleton className="h-24" /></CardBody>
+      ) : rows.length === 0 ? (
+        <CardBody className="py-6">
+          <EmptyState icon={FileText} title="Nothing received yet" description="Deliveries you receive will appear here." />
+        </CardBody>
+      ) : (
+        <ul className="divide-y divide-line">
+          {rows.map((r) => (
+            <li key={`${r.kind}-${r.id}`} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-ink">{r.material}</span>
+                  <span className="text-sm text-ink-muted">{formatNumber(r.quantity)} {r.unit}</span>
+                  {!r.challanNumber && <Badge tone="warning">No challan</Badge>}
+                  {!(r.transportCost > 0) && <Badge tone="warning">No transport cost</Badge>}
+                </div>
+                <p className="text-xs text-ink-subtle">
+                  {formatDate(r.date)} · {r.reference} · {r.source} · {r.site?.name}{r.project ? ` · ${r.project}` : ''}
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Challan: {r.challanNumber || '-'} · Transport: {r.transportCost > 0 ? formatCurrency(r.transportCost) : '-'}
+                </p>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => onEdit(r)}>
+                <Pencil className="h-4 w-4" aria-hidden="true" /> {r.challanNumber && r.transportCost > 0 ? 'Edit' : 'Add details'}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function EditReceivedDialog({ row, onClose, onDone }) {
+  const [values, setValues] = useState({ challan_number: '', transport_cost: '' });
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [lastKey, setLastKey] = useState(null);
+
+  const key = row ? `${row.kind}-${row.id}` : null;
+  if (key !== lastKey) {
+    setLastKey(key);
+    setValues({
+      challan_number: row?.challanNumber || '',
+      transport_cost: row && row.transportCost > 0 ? String(row.transportCost) : '',
+    });
+    setFieldErrors({});
+    setFormError(null);
+  }
+  if (!row) return null;
+
+  const set = (k) => (e) => {
+    setValues((v) => ({ ...v, [k]: e.target.value }));
+    setFieldErrors((f) => ({ ...f, [k]: undefined }));
+  };
+
+  async function submit(e) {
+    e?.preventDefault?.();
+    const cost = values.transport_cost === '' ? 0 : Number(values.transport_cost);
+    if (!(cost >= 0)) { setFieldErrors({ transport_cost: 'Enter the transport cost as 0 or more.' }); return; }
+    setSaving(true);
+    setFormError(null);
+    try {
+      await siteReceivingApi.updateReceived(row.kind, row.id, {
+        challan_number: values.challan_number.trim() || null,
+        transport_cost: cost,
+      });
+      onDone(`Saved challan / transport cost for ${row.material} (${row.reference}).`);
+    } catch (caught) {
+      const apiError = toApiError(caught);
+      if (apiError.details) setFieldErrors(apiError.details);
+      setFormError(apiError);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="Challan & transport cost"
+      description={`${row.material} · ${formatNumber(row.quantity)} ${row.unit} · received ${formatDate(row.date)} · ${row.reference}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+        </>
+      }
+    >
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        {formError && <Alert tone="error">{formError.message}</Alert>}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <InputField label="Challan no." value={values.challan_number} onChange={set('challan_number')}
+            error={fieldErrors.challan_number} placeholder="As on the delivery challan" maxLength={60} />
+          <InputField label="Transport / vehicle cost (₹)" type="number" min="0" step="any" value={values.transport_cost}
+            onChange={set('transport_cost')} error={fieldErrors.transport_cost} placeholder="0"
+            hint={row.otherExpenses > 0 ? `Plus other expenses ${formatCurrency(row.otherExpenses)} already on the shipment.` : 'Freight paid for this delivery.'} />
+        </div>
+        <p className="flex items-center gap-1.5 text-xs text-ink-subtle">
+          <Truck className="h-3.5 w-3.5" aria-hidden="true" /> The transport cost is booked once in Finance as Material Transport for this site; changing it here updates that entry.
         </p>
       </form>
     </Modal>

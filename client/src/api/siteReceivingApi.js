@@ -10,4 +10,6 @@ export const siteReceivingApi = {
   incoming: () => axiosClient.get('/site-receiving/incoming').then((r) => r.data.data),
   receiveShipment: (id, payload) => axiosClient.post(`/site-receiving/movements/${id}/receive`, payload).then((r) => r.data.data),
   receiveOrder: (id, payload) => axiosClient.post(`/site-receiving/orders/${id}/receive`, payload).then((r) => r.data.data),
+  received: () => axiosClient.get('/site-receiving/received').then((r) => r.data.data),
+  updateReceived: (kind, id, payload) => axiosClient.patch(`/site-receiving/received/${kind}/${id}`, payload).then((r) => r.data.data),
 };

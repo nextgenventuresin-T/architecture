@@ -160,4 +160,140 @@ async function receiveVendorOrder(id, payload, hrScope, userId) {
   };
 }
 
-module.exports = { listIncoming, receiveShipment, receiveVendorOrder };
+/**
+ * Deliveries already received at my sites (last 120 days), with their challan number and
+ * transport (vehicle) cost - so a receiver who forgot them can add them later.
+ */
+async function listReceived(hrScope) {
+  const siteIds = await requireSites(hrScope);
+  if (!siteIds.length) return [];
+  const [receipts] = await pool.query(
+    `SELECT rc.id, rc.receiving_date, rc.received_quantity, rc.transport_cost,
+            COALESCE(rc.challan_number, pr.challan_number) AS challan_number,
+            pr.request_number, pr.po_number, COALESCE(pr.unit, m.unit) AS unit, m.name AS material,
+            COALESCE(v.name, pr.supplier) AS source, s.id AS site_id, s.name AS site_name, p.name AS project_name
+     FROM procurement_receipts rc
+     JOIN procurement_requests pr ON pr.id = rc.procurement_request_id
+     JOIN materials m ON m.id = pr.material_id
+     JOIN sites s ON s.id = pr.site_id
+     JOIN projects p ON p.id = s.project_id
+     LEFT JOIN vendors v ON v.id = pr.vendor_id
+     WHERE pr.site_id IN (?) AND pr.item_type = 'material'
+       AND rc.receiving_date >= DATE_SUB(CURDATE(), INTERVAL 120 DAY)
+     ORDER BY rc.receiving_date DESC, rc.id DESC`,
+    [siteIds]
+  );
+  const [moves] = await pool.query(
+    `SELECT mm.id, mm.movement_number, mm.received_at, mm.received_quantity, mm.unit, mm.transport_cost,
+            mm.other_expenses, mm.challan_number, m.name AS material, pr.request_number,
+            s.id AS site_id, s.name AS site_name, p.name AS project_name
+     FROM material_movements mm
+     LEFT JOIN procurement_requests pr ON pr.id = mm.procurement_request_id
+     JOIN materials m ON m.id = mm.material_id
+     JOIN sites s ON s.id = COALESCE(mm.site_id, pr.site_id)
+     JOIN projects p ON p.id = s.project_id
+     WHERE COALESCE(mm.site_id, pr.site_id) IN (?) AND mm.status IN ('received', 'completed')
+       AND mm.received_at >= DATE_SUB(NOW(), INTERVAL 120 DAY)
+     ORDER BY mm.received_at DESC, mm.id DESC`,
+    [siteIds]
+  );
+  const rows = [
+    ...receipts.map((r) => ({
+      kind: 'receipt', id: r.id, date: r.receiving_date, reference: r.po_number || r.request_number,
+      material: r.material, quantity: Number(r.received_quantity), unit: r.unit, source: r.source || 'Vendor',
+      challanNumber: r.challan_number || null, transportCost: Number(r.transport_cost || 0),
+      site: { id: r.site_id, name: r.site_name }, project: r.project_name,
+    })),
+    ...moves.map((r) => ({
+      kind: 'movement', id: r.id, date: r.received_at, reference: r.movement_number || r.request_number,
+      material: r.material, quantity: Number(r.received_quantity || 0), unit: r.unit, source: 'Shipment',
+      challanNumber: r.challan_number || null, transportCost: Number(r.transport_cost || 0),
+      otherExpenses: Number(r.other_expenses || 0),
+      site: { id: r.site_id, name: r.site_name }, project: r.project_name,
+    })),
+  ];
+  return rows.sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
+/**
+ * Add / correct the challan number and transport cost of a delivery already received.
+ * The transport expense in Finance (EXP-TRR-<receipt> / EXP-TR-<shipment>) is created,
+ * updated or removed to match, so the cost is still counted exactly once.
+ */
+async function updateReceived(kind, id, payload, hrScope, userId) {
+  const siteIds = await requireSites(hrScope);
+  const transportExpense = require('./transportExpenseService');
+  const challan = payload.challan_number !== undefined ? (String(payload.challan_number || '').trim() || null) : undefined;
+  const cost = payload.transport_cost !== undefined && payload.transport_cost !== '' && payload.transport_cost !== null
+    ? Number(payload.transport_cost) : undefined;
+  if (cost !== undefined && !(cost >= 0)) {
+    throw ApiError.badRequest('Check the highlighted fields.', { transport_cost: 'Enter the transport cost as 0 or more.' });
+  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    let expenseNumber;
+    if (kind === 'receipt') {
+      const [[r]] = await conn.query(
+        `SELECT rc.id, pr.site_id FROM procurement_receipts rc
+         JOIN procurement_requests pr ON pr.id = rc.procurement_request_id WHERE rc.id = ? FOR UPDATE`,
+        [id]
+      );
+      if (!r) throw ApiError.notFound('Delivery not found.');
+      if (!siteIds.includes(Number(r.site_id))) throw ApiError.forbidden('This delivery is not at one of your sites.');
+      if (challan !== undefined) await conn.query('UPDATE procurement_receipts SET challan_number = ? WHERE id = ?', [challan, id]);
+      if (cost !== undefined) await conn.query('UPDATE procurement_receipts SET transport_cost = ? WHERE id = ?', [cost, id]);
+      expenseNumber = `EXP-TRR-${id}`;
+    } else if (kind === 'movement') {
+      const [[m]] = await conn.query(
+        `SELECT mm.id, mm.status, COALESCE(mm.site_id, pr.site_id) AS site_id FROM material_movements mm
+         LEFT JOIN procurement_requests pr ON pr.id = mm.procurement_request_id WHERE mm.id = ? FOR UPDATE`,
+        [id]
+      );
+      if (!m) throw ApiError.notFound('Shipment not found.');
+      if (!siteIds.includes(Number(m.site_id))) throw ApiError.forbidden('This shipment is not at one of your sites.');
+      if (!['received', 'completed'].includes(m.status)) throw ApiError.badRequest('Receive the shipment first.');
+      if (challan !== undefined) await conn.query('UPDATE material_movements SET challan_number = ? WHERE id = ?', [challan, id]);
+      if (cost !== undefined) await conn.query('UPDATE material_movements SET transport_cost = ? WHERE id = ?', [cost, id]);
+      expenseNumber = `EXP-TR-${id}`;
+    } else {
+      throw ApiError.badRequest('Unknown delivery type.');
+    }
+
+    if (cost !== undefined) {
+      const [[ex]] = await conn.query('SELECT id FROM expenses WHERE expense_number = ? LIMIT 1', [expenseNumber]);
+      let amount = cost;
+      if (kind === 'movement') {
+        const [[mm]] = await conn.query('SELECT other_expenses FROM material_movements WHERE id = ?', [id]);
+        amount = Number((cost + Number(mm?.other_expenses || 0)).toFixed(2));
+      }
+      if (ex && amount > 0) {
+        await conn.query('UPDATE expenses SET amount = ? WHERE id = ?', [amount, ex.id]);
+      } else if (ex) {
+        if (kind === 'receipt') await conn.query('UPDATE procurement_receipts SET transport_expense_id = NULL WHERE id = ?', [id]);
+        await conn.query('DELETE FROM expenses WHERE id = ?', [ex.id]);
+      } else if (amount > 0) {
+        if (kind === 'receipt') await transportExpense.bookForReceipt(id, userId, conn);
+        else {
+          // bookForMovement needs status 'received'; a completed shipment is booked the same way.
+          const [[st]] = await conn.query('SELECT status FROM material_movements WHERE id = ?', [id]);
+          if (st.status === 'received') await transportExpense.bookForMovement(id, userId, conn);
+          else {
+            await conn.query("UPDATE material_movements SET status = 'received' WHERE id = ?", [id]);
+            await transportExpense.bookForMovement(id, userId, conn);
+            await conn.query('UPDATE material_movements SET status = ? WHERE id = ?', [st.status, id]);
+          }
+        }
+      }
+    }
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+  return { kind, id: Number(id), challanNumber: challan ?? null, transportCost: cost ?? null };
+}
+
+module.exports = { listIncoming, receiveShipment, receiveVendorOrder, listReceived, updateReceived };

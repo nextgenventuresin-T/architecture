@@ -20,6 +20,7 @@ const STARTUP_MIGRATIONS = [
   '20261120_normalize_material_units',
   '20261120_material_sub_units',
   '20261120_site_engineer_role',
+  '20261203_receipt_challan',
   // One-time data reset (marked done in data_resets; never runs twice).
   '20261120_clear_procurement_movements_stock',
   '20261201_clear_daily_logs_jll_labour',
@@ -39,6 +40,7 @@ const REQUIRED_COLUMNS = [
   ['materials', 'purchase_unit'], ['materials', 'units_per_purchase_unit'],
   ['procurement_requests', 'purchase_quantity'], ['procurement_requests', 'purchase_unit'],
   ['procurement_requests', 'units_per_purchase_unit'],
+  ['procurement_receipts', 'challan_number'], ['material_movements', 'challan_number'],
 ];
 
 async function missingColumns() {

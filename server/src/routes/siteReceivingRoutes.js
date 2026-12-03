@@ -51,4 +51,19 @@ router.post(
   asyncHandler(async (req, res) => ok(res, await svc.receiveVendorOrder(req.params.id, req.body, req.hrScope, req.user.id)))
 );
 
+// Already received: add the challan number / transport cost that was forgotten at receiving.
+router.get('/received', asyncHandler(async (req, res) => ok(res, await svc.listReceived(req.hrScope))));
+
+router.patch(
+  '/received/:kind/:id',
+  [
+    param('kind').isIn(['receipt', 'movement']),
+    param('id').isInt({ min: 1 }).toInt(),
+    body('challan_number').optional({ nullable: true }).trim().isLength({ max: 60 }).withMessage('Challan no. can be up to 60 characters.'),
+    body('transport_cost').optional({ nullable: true, checkFalsy: true }).isFloat({ min: 0 }).withMessage('Enter the transport cost as 0 or more.').toFloat(),
+  ],
+  validate,
+  asyncHandler(async (req, res) => ok(res, await svc.updateReceived(req.params.kind, req.params.id, req.body, req.hrScope, req.user.id)))
+);
+
 module.exports = router;
