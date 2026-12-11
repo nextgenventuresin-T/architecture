@@ -42,6 +42,8 @@ import CompanyProfilesPanel from '../../../components/finance/CompanyProfilesPan
 import BillsPanel from '../../../components/finance/BillsPanel';
 import EmployeePayrollPanel from '../../../components/finance/EmployeePayrollPanel';
 import LabourPayrollPanel from '../../../components/finance/LabourPayrollPanel';
+import ReceivablesPanel from '../../../components/finance/ReceivablesPanel';
+import CollectionsForecastPanel from '../../../components/finance/CollectionsForecastPanel';
 import DocumentUploadModal from '../../../components/finance/DocumentUploadModal';
 import { financeDocsApi } from '../../../api/financeDocsApi';
 
@@ -340,6 +342,8 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
     { id: 'employee-payroll', label: '10. Company Employee Finance' },
     { id: 'labour-payroll', label: '11. Daily Wages Worker Finance' },
     { id: 'company', label: '12. Company Details' },
+    { id: 'trading-receivables', label: '13. Trading Client Receivables' },
+    { id: 'forecast', label: '14. Collections Forecast (5 days)' },
   ];
 
   return (
@@ -1192,6 +1196,8 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
       {activeTab === 'bills' && <BillsPanel scope={scope} search={searchTerm} options={filterOptions} />}
       {activeTab === 'employee-payroll' && <EmployeePayrollPanel />}
       {activeTab === 'labour-payroll' && <LabourPayrollPanel />}
+      {activeTab === 'trading-receivables' && <ReceivablesPanel scope={scope} search={searchTerm} />}
+      {activeTab === 'forecast' && <CollectionsForecastPanel scope={scope} search={searchTerm} />}
 
       {/* =========================================================================
           TAB 5: VENDOR PAYABLES

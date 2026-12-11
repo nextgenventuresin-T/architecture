@@ -93,4 +93,16 @@ router.post('/bills/:id/share', canManage, idRule, validate, asyncHandler(async 
   ok(res, await bills.createShareLink('bill', req.params.id, req.user?.id, req.body?.days));
 }));
 
+// ---- Receivables: what clients owe on invoices, payments against invoices, collection forecast.
+//   GET /receivables?segment=trading|project|all&status=&clientId=&projectId=&search=
+//   GET /receivables/forecast?days=5&segment=   GET /receivables/invoices/:id   (payments)
+//   POST /receivables/invoices/:id/payments    DELETE /receivables/payments/:id
+const receivables = require('../services/receivablesService');
+router.get('/receivables', asyncHandler(async (req, res) => ok(res, await receivables.listReceivables(req.query))));
+router.get('/receivables/forecast', asyncHandler(async (req, res) => ok(res, await receivables.forecast(req.query))));
+router.get('/receivables/invoices/:id', idRule, validate, asyncHandler(async (req, res) => ok(res, await receivables.invoicePayments(req.params.id))));
+router.post('/receivables/invoices/:id/payments', canManage, idRule, validate,
+  asyncHandler(async (req, res) => ok(res, await receivables.recordPayment(req.params.id, req.body, req.user?.id), 201)));
+router.delete('/receivables/payments/:id', canManage, idRule, validate, asyncHandler(async (req, res) => ok(res, await receivables.deletePayment(req.params.id))));
+
 module.exports = router;

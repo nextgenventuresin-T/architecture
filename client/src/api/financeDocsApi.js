@@ -27,6 +27,12 @@ export const financeDocsApi = {
   updateBill: (id, payload) => axiosClient.put(`/finance-docs/bills/${id}`, payload).then(data),
   deleteBill: (id) => axiosClient.delete(`/finance-docs/bills/${id}`).then(data),
   shareBill: (id) => axiosClient.post(`/finance-docs/bills/${id}/share`, {}).then(data),
+  // Receivables: invoices outstanding, payments against an invoice, collection forecast.
+  receivables: (params) => axiosClient.get('/finance-docs/receivables', { params }).then(data),
+  forecast: (params) => axiosClient.get('/finance-docs/receivables/forecast', { params }).then(data),
+  invoicePayments: (billId) => axiosClient.get(`/finance-docs/receivables/invoices/${billId}`).then(data),
+  recordInvoicePayment: (billId, payload) => axiosClient.post(`/finance-docs/receivables/invoices/${billId}/payments`, payload).then(data),
+  deleteInvoicePayment: (id) => axiosClient.delete(`/finance-docs/receivables/payments/${id}`).then(data),
 };
 
 /** Save a Blob to the user's device. */

@@ -6,7 +6,7 @@
  *   clients               + is_trading (buys material / products from the company), credit_days (default 30)
  *   vendors               + invoice_days (credit period, default 30) -> vendor payable due date
  *   finance_bills         + due_date, source ('procurement' when released from a procurement), procurement_batch_id
- *   client_payments       + bill_id (a receipt against one invoice: partial / full)
+ *   client_payments       + bill_id (a receipt against one invoice: partial / full); project_id optional
  *   procurement_requests  + trading_client_id, sale_quantity, sale_rate, sale_gst_rate, sale_bill_id
  *                           (part or all of a procured line sold to a trading client)
  *   company_profiles      + branch; the other GST registrations (HR, RJ, KA) added
@@ -41,6 +41,11 @@ async function up(conn) {
   await addColumn(conn, 'finance_bills', 'source', 'VARCHAR(20) NULL');
   await addColumn(conn, 'finance_bills', 'procurement_batch_id', 'INT UNSIGNED NULL');
   await addColumn(conn, 'client_payments', 'bill_id', 'INT UNSIGNED NULL');
+  // A trading client's payment may have no project: project_id becomes optional (the FK allows NULL).
+  const [[pc]] = await conn.query(
+    "SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'client_payments' AND COLUMN_NAME = 'project_id'"
+  );
+  if (pc && pc.IS_NULLABLE === 'NO') await conn.query('ALTER TABLE client_payments MODIFY project_id INT UNSIGNED NULL');
   await addColumn(conn, 'procurement_requests', 'trading_client_id', 'INT UNSIGNED NULL');
   await addColumn(conn, 'procurement_requests', 'sale_quantity', 'DECIMAL(14,3) NULL');
   await addColumn(conn, 'procurement_requests', 'sale_rate', 'DECIMAL(14,2) NULL');
