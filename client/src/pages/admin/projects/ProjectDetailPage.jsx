@@ -18,6 +18,7 @@ import FinanceTab from '../../../components/projects/FinanceTab';
 import ApprovalsTab from '../../../components/projects/ApprovalsTab';
 import IssuesTab from '../../../components/projects/IssuesTab';
 import DocumentsTab from '../../../components/projects/DocumentsTab';
+import ProjectFinanceDocs from '../../../components/finance/ProjectFinanceDocs';
 import ReportsTab from '../../../components/projects/ReportsTab';
 import TasksBudgetTab from '../../../components/projects/TasksBudgetTab';
 import DailyWorkTab from '../../../components/projects/DailyWorkTab';
@@ -98,7 +99,12 @@ export default function ProjectDetailPage() {
     finance: <FinanceTab detail={detail} />,
     approvals: <ApprovalsTab detail={detail} onChanged={reload} />,
     issues: <IssuesTab detail={detail} />,
-    documents: <DocumentsTab detail={detail} onChanged={reload} />,
+    documents: (
+      <div className="space-y-6">
+        <DocumentsTab detail={detail} onChanged={reload} />
+        <ProjectFinanceDocs projectId={detail.project?.id || id} />
+      </div>
+    ),
     reports: <ReportsTab detail={detail} />,
   };
 

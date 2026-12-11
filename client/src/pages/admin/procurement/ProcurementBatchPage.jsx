@@ -9,6 +9,7 @@ import Alert from '../../../components/ui/Alert';
 import Modal from '../../../components/ui/Modal';
 import { InputField } from '../../../components/ui/Field';
 import { procurementApi } from '../../../api/procurementApi';
+import TradingSaleSection from '../../../components/procurement/TradingSaleSection';
 import { toApiError } from '../../../api/axiosClient';
 import useAuth from '../../../hooks/useAuth';
 import { ROLES } from '../../../config/roles';
@@ -165,6 +166,8 @@ export default function ProcurementBatchPage({ basePath = '/admin' }) {
         </CardBody>
       </Card>
 
+      <TradingSaleSection items={items} onChanged={load} />
+
       <Card>
         <CardHeader
           title="Items"
@@ -194,6 +197,11 @@ export default function ProcurementBatchPage({ basePath = '/admin' }) {
                       {r.itemType === 'tool' && r.rentalDays ? ` · ${r.rentalDays} day(s)` : ''}
                     </p>
                     {r.isExcess && <Badge tone="warning">{Number(r.plannedQuantityAtRequest || 0) === 0 ? 'Unplanned' : 'Over plan'}</Badge>}
+                    {r.sale?.quantity > 0 && (
+                      <p className="mt-0.5 text-[11px] text-emerald-700">
+                        Sold {r.sale.quantity} {r.unit}{r.sale.tradingClient ? ` to ${r.sale.tradingClient.name}` : ''}{r.sale.bill ? ` · Inv ${r.sale.bill.number}` : ' · invoice pending'}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{formatNumber(r.quantity)} {r.unit}</td>
                   <td className="px-4 py-2.5 text-xs text-ink-muted">

@@ -160,11 +160,13 @@ async function createBatch(payload, userId, hrScope) {
     flow, requestedBy: userId, requesterRole: hrScope?.role, notes: payload.notes,
   });
   const createdIds = [];
+  const lineIds = prepared.map(() => []);
   for (let i = 0; i < prepared.length; i += 1) {
     try {
       for (let u = 0; u < unitsOf[i]; u += 1) {
         const request = await procurementService.create({ ...prepared[i] }, userId, hrScope, { batchId: batch.id });
         createdIds.push(Number(request.id));
+        lineIds[i].push(Number(request.id));
       }
     } catch (error) {
       await procurementModel.discardBatch(batch.id, createdIds);
@@ -173,6 +175,19 @@ async function createBatch(payload, userId, hrScope) {
         'Some items need attention - check the highlighted lines. Nothing was saved.',
         itemErrors(i, error)
       );
+    }
+  }
+  // Part / all of a line sold to a trading client: saved now, invoiced later from the request.
+  if (payload.trading_client_id) {
+    const lines = [];
+    items.forEach((raw, i) => {
+      if (Number(raw.sale_quantity) > 0 && lineIds[i].length === 1) {
+        lines.push({ request_id: lineIds[i][0], sale_quantity: raw.sale_quantity, sale_rate: raw.sale_rate, sale_gst_rate: raw.sale_gst_rate });
+      }
+    });
+    if (lines.length) {
+      await require('./tradingInvoiceService').saveSale({ trading_client_id: payload.trading_client_id, lines })
+        .catch((e) => { throw ApiError.badRequest(`The request ${batch.batchNumber || ''} was saved, but the selling details were not: ${e.message} Add them from the request page.`); });
     }
   }
   return getBatch(batch.id, hrScope, userId);

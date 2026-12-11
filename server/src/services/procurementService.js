@@ -415,6 +415,14 @@ function toRequest(row, viewer) {
     area: row.area_id ? { id: row.area_id, name: row.area_name, type: row.area_type || null } : null,
     // Part of a multi-item request: every item is still an ordinary request.
     batch: row.batch_id ? { id: row.batch_id, number: row.batch_number || null } : null,
+    // Part / all of the line sold to a trading client, and the invoice released for it.
+    sale: row.trading_client_id || row.sale_bill_id || row.sale_quantity != null ? {
+      tradingClient: row.trading_client_id ? { id: row.trading_client_id, name: row.trading_client_name } : null,
+      quantity: row.sale_quantity != null ? Number(row.sale_quantity) : null,
+      rate: row.sale_rate != null ? Number(row.sale_rate) : null,
+      gstRate: row.sale_gst_rate != null ? Number(row.sale_gst_rate) : null,
+      bill: row.sale_bill_id && row.sale_bill_number ? { id: row.sale_bill_id, number: row.sale_bill_number } : null,
+    } : null,
     transportCost: row.transport_cost != null ? Number(row.transport_cost) : null,
     transportPaid: Number(row.transport_paid || 0),
     transportCategory: transportCategoryFor(row.item_type === 'tool' || (!row.material_id && row.tool_id) ? 'tool' : 'material'),

@@ -19,6 +19,7 @@ import ReceiveDialog from '../../../components/procurement/ReceiveDialog';
 import useAsync from '../../../hooks/useAsync';
 import useAuth from '../../../hooks/useAuth';
 import { procurementApi } from '../../../api/procurementApi';
+import TradingSaleSection from '../../../components/procurement/TradingSaleSection';
 import { ROLES } from '../../../config/roles';
 import { PROCUREMENT_STATUS_LABELS, PROCUREMENT_STATUS_TONE, EDITABLE_STATUSES } from '../../../utils/procurementOptions';
 import { formatCurrency, formatNumber } from '../../../utils/format';
@@ -199,6 +200,9 @@ export default function ProcurementDetailPage({ basePath = '/admin/procurement' 
           onError={setActionError}
         />
       </div>
+
+      {/* Sell this line (or part of it) to a trading client; a whole multi-item request can be sold from its batch page. */}
+      <TradingSaleSection items={[request]} onChanged={reload} />
 
       <Tabs
         tabs={tabs}

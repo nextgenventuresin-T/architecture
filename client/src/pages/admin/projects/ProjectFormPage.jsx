@@ -27,6 +27,7 @@ import Skeleton from '../../../components/ui/Skeleton';
 import ClientModal from '../../../components/clients/ClientModal';
 import useAsync from '../../../hooks/useAsync';
 import { projectsApi } from '../../../api/projectsApi';
+import { financeDocsApi } from '../../../api/financeDocsApi';
 import { hrApi } from '../../../api/hrApi';
 import { toApiError } from '../../../api/axiosClient';
 import { PROJECT_STATUSES, PROJECT_TYPES, toOptions } from '../../../utils/projectOptions';
@@ -241,6 +242,8 @@ export default function ProjectFormPage({ mode = 'create' }) {
   const isEdit = mode === 'edit';
 
   const [searchParams] = useSearchParams();
+  // Client's purchase order, attached when the project is started (filed in Finance > Documents).
+  const [clientPo, setClientPo] = useState({ file: null, number: '', date: '', amount: '', advance: '' });
   const queryClientId = searchParams.get('client_id');
 
   const [values, setValues] = useState(EMPTY);
@@ -1322,9 +1325,28 @@ export default function ProjectFormPage({ mode = 'create' }) {
         await projectsApi.uploadDocuments(saved.id, formData);
       }
 
+      let poNote = '';
+      if (!isEdit && (clientPo.file || clientPo.number.trim())) {
+        try {
+          const fd = new FormData();
+          fd.append('doc_type', 'client_po');
+          fd.append('project_id', saved.id);
+          if (values.client_id) fd.append('client_id', values.client_id);
+          if (clientPo.number.trim()) fd.append('doc_number', clientPo.number.trim());
+          if (clientPo.date) fd.append('doc_date', clientPo.date);
+          if (clientPo.amount !== '') fd.append('amount', clientPo.amount);
+          if (Number(clientPo.advance) > 0) { fd.append('advance_amount', clientPo.advance); fd.append('advance_date', clientPo.date || todayIso()); }
+          if (clientPo.file) fd.append('file', clientPo.file);
+          await financeDocsApi.createDocument(fd);
+          poNote = ' Client PO attached.';
+        } catch (poError) {
+          poNote = ` The client PO was not attached (${toApiError(poError).message}) - add it from the project's Documents tab.`;
+        }
+      }
+
       navigate(`/admin/projects/${saved.id}`, {
         replace: true,
-        state: { flash: isEdit ? 'Project updated with task budgets.' : 'Project created with task budgets.' },
+        state: { flash: (isEdit ? 'Project updated with task budgets.' : 'Project created with task budgets.') + poNote },
       });
     } catch (caught) {
       const apiError = toApiError(caught);
@@ -1466,6 +1488,25 @@ export default function ProjectFormPage({ mode = 'create' }) {
               />
             </CardBody>
           </Card>
+
+          {!isEdit && (
+            <Card>
+              <CardHeader title="Client Purchase Order (optional)"
+                description="Attach the client's PO now. It is kept with the project for Finance, with every invoice raised against it." />
+              <CardBody className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="sm:col-span-2 lg:col-span-1">
+                  <label className="mb-1.5 block text-sm font-medium text-ink">PO file (PDF / image)</label>
+                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+                    onChange={(e) => setClientPo((p) => ({ ...p, file: e.target.files?.[0] || null }))}
+                    className="block w-full text-sm text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-700" />
+                </div>
+                <InputField label="PO number" value={clientPo.number} onChange={(e) => setClientPo((p) => ({ ...p, number: e.target.value }))} />
+                <InputField label="PO date" type="date" value={clientPo.date} onChange={(e) => setClientPo((p) => ({ ...p, date: e.target.value }))} />
+                <InputField label="PO value (₹)" type="number" min="0" value={clientPo.amount} onChange={(e) => setClientPo((p) => ({ ...p, amount: e.target.value }))} />
+                <InputField label="Advance received (₹)" type="number" min="0" value={clientPo.advance} onChange={(e) => setClientPo((p) => ({ ...p, advance: e.target.value }))} />
+              </CardBody>
+            </Card>
+          )}
 
           {/* SECTION 2: Schedule & Automatic Duration */}
           <Card>

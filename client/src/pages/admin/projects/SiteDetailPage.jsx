@@ -5,6 +5,7 @@ import { ClipboardPlus, MapPin, ShieldCheck, Users, Package, Wallet, AlertTriang
 import PageHeader from '../../../components/layout/PageHeader';
 import { Card, CardHeader, CardBody } from '../../../components/ui/Card';
 import Tabs from '../../../components/ui/Tabs';
+import ProjectFinanceDocs from '../../../components/finance/ProjectFinanceDocs';
 import DataTable from '../../../components/ui/DataTable';
 import Badge, { StatusBadge } from '../../../components/ui/Badge';
 import ProgressBar from '../../../components/ui/ProgressBar';
@@ -63,6 +64,7 @@ export default function SiteDetailPage() {
     { id: 'labour', label: 'Labour', count: labour.length },
     { id: 'materials', label: 'Materials', count: materials.length },
     { id: 'issues', label: 'Issues', count: issues.filter((i) => i.status === 'open').length },
+    { id: 'documents', label: 'Documents' },
   ];
 
   return (
@@ -174,6 +176,7 @@ export default function SiteDetailPage() {
         {activeTab === 'labour' && <LabourTab detail={{ labour, project: { id } }} projectId={id} siteId={siteId} />}
         {activeTab === 'materials' && <MaterialsTab detail={{ materials, project: { id } }} projectId={id} siteId={siteId} />}
         {activeTab === 'issues' && <IssuesPanel issues={issues} />}
+        {activeTab === 'documents' && <ProjectFinanceDocs projectId={id} siteId={siteId} />}
       </div>
     </>
   );

@@ -32,6 +32,8 @@ const LIST_SELECT = `
     r.purchase_rate, r.total_amount, r.purchase_date, r.bill_reference,
     r.bill_file_path, r.bill_file_name, r.bill_file_type, r.bill_file_size, r.bill_uploaded_at,
     r.required_date, r.priority, r.requested_by, r.notes, r.reason, r.status,
+    r.trading_client_id, tcl.name AS trading_client_name, r.sale_quantity, r.sale_rate, r.sale_gst_rate,
+    r.sale_bill_id, sbl.bill_number AS sale_bill_number,
     r.procurement_kind, r.source_type, r.destination_type,
     r.source_warehouse_id, r.destination_warehouse_id,
     r.source_contractor_id, r.destination_contractor_id,
@@ -93,6 +95,8 @@ const LIST_SELECT = `
   LEFT JOIN contractors rc ON rc.id = r.contractor_id
   LEFT JOIN project_areas pa ON pa.id = r.area_id
   LEFT JOIN procurement_batches pb ON pb.id = r.batch_id
+  LEFT JOIN clients tcl ON tcl.id = r.trading_client_id
+  LEFT JOIN finance_bills sbl ON sbl.id = r.sale_bill_id
 `;
 
 const COUNT_FROM = `

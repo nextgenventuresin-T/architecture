@@ -8,7 +8,7 @@ import DocumentActions from './DocumentActions';
 import { financeDocsApi } from '../../../api/financeDocsApi';
 
 /** View a bill as it prints, then Download PDF / Print / WhatsApp / E-mail / Edit / Delete. */
-export default function BillPreviewModal({ bill, onClose, onEdit, onDelete, canManage = true }) {
+export default function BillPreviewModal({ bill, onClose, onEdit, onDelete, canManage = true, createLink }) {
   const ref = useRef(null);
   const [error, setError] = useState(null);
   return (
@@ -17,7 +17,7 @@ export default function BillPreviewModal({ bill, onClose, onEdit, onDelete, canM
       footer={(
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <DocumentActions targetRef={ref} fileName={`${bill.kindLabel} ${bill.billNumber}`}
-            createLink={canManage ? () => financeDocsApi.shareBill(bill.id) : null}
+            createLink={createLink || (canManage ? () => financeDocsApi.shareBill(bill.id) : null)}
             recipient={{ phone: bill.party?.phone, email: bill.party?.email, name: bill.party?.name }}
             subject={`${bill.kindLabel} ${bill.billNumber} from ${bill.company?.name || 'us'}`} onError={setError} />
           {canManage && (

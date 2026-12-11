@@ -46,6 +46,9 @@ function newRow(defaults) {
   return {
     key: `row-${rowSeq}`,
     item_type: 'material',
+    // Part / all of the line sold to a trading client (optional).
+    sale_quantity: '',
+    sale_rate: '',
     material_id: '',
     tool_id: '',
     quantity: '',
@@ -106,6 +109,9 @@ export default function ProcurementBatchFormPage({ basePath = '/admin' }) {
     vehicle_number: '', driver_name: '', driver_phone: '', challan_number: '',
   });
   const [rows, setRows] = useState(() => [newRow({})]);
+  // Optional: some of this material is sold to a trading client (invoice released later from the request).
+  const [tradingClientId, setTradingClientId] = useState('');
+  const [tradingClients, setTradingClients] = useState([]);
   const [rowErrors, setRowErrors] = useState({});
   const [formError, setFormError] = useState(null);
   const [saving, setSaving] = useState(null);
@@ -126,6 +132,8 @@ export default function ProcurementBatchFormPage({ basePath = '/admin' }) {
     toolApi.listAll().then(setTools).catch(() => setTools([]));
     vendorApi.listAll({ status: 'active' }).then(setVendors).catch(() => setVendors([]));
     procurementApi.lookups().then((d) => setContractors(d.contractors ?? [])).catch(() => setContractors([]));
+    // Roles that cannot sell get a 403 here: the section simply stays hidden.
+    procurementApi.tradingOptions().then((o) => setTradingClients(o.tradingClients ?? [])).catch(() => setTradingClients([]));
   }, [role]);
 
   // Per-project / per-task lookups, loaded on demand and shared by all lines.
@@ -440,7 +448,14 @@ export default function ProcurementBatchFormPage({ basePath = '/admin' }) {
     setSaving(status);
     try {
       const result = await procurementApi.createBatch({
-        flow, status, notes: header.notes.trim() || null, items: rows.map(buildItem),
+        flow, status, notes: header.notes.trim() || null,
+        trading_client_id: tradingClientId ? Number(tradingClientId) : null,
+        items: rows.map((r) => ({
+          ...buildItem(r),
+          ...(tradingClientId && Number(r.sale_quantity) > 0
+            ? { sale_quantity: Number(r.sale_quantity), sale_rate: r.sale_rate !== '' ? Number(r.sale_rate) : null }
+            : {}),
+        })),
       });
       navigate(`${modulePath}/batch/${result.batch.id}`, { state: { flash: `${result.batch.number} created with ${result.items.length} item(s).` } });
     } catch (caught) {
@@ -757,6 +772,40 @@ export default function ProcurementBatchFormPage({ basePath = '/admin' }) {
           <Button type="button" variant="secondary" onClick={addRow}><Plus className="h-4 w-4" aria-hidden="true" /> Add another item</Button>
         </CardBody>
       </Card>
+
+      {tradingClients.length > 0 && (
+        <Card className="mb-4">
+          <CardHeader title="Selling to a trading client? (optional)"
+            description="Choose the client and enter how much of each item is sold and at what price. The rest goes to your own site. Release the invoice from the request page." />
+          <CardBody className="space-y-3">
+            <SelectField label="Trading client" value={tradingClientId} onChange={(e) => setTradingClientId(e.target.value)}
+              placeholder="Not selling - all for own use" options={tradingClients.map((c) => ({ value: c.id, label: c.name }))} className="max-w-sm" />
+            {tradingClientId && (
+              <div className="overflow-x-auto rounded-lg border border-line">
+                <table className="w-full text-sm">
+                  <thead className="bg-canvas-subtle text-left text-xs uppercase text-ink-subtle">
+                    <tr><th className="px-3 py-2">Item</th><th className="px-3 py-2 text-right">Requested</th><th className="px-3 py-2">Quantity sold</th><th className="px-3 py-2">Selling price (per unit)</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {rows.filter((r) => r.item_type !== 'tool' && r.material_id).map((r) => {
+                      const mat = materials.find((m) => String(m.id) === String(r.material_id));
+                      const setRow = (k) => (e) => setRows((list) => list.map((x) => (x.key === r.key ? { ...x, [k]: e.target.value } : x)));
+                      return (
+                        <tr key={r.key}>
+                          <td className="px-3 py-2">{mat?.name || 'Item'}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{r.quantity || 0} {r.unit || mat?.unit || ''}</td>
+                          <td className="px-3 py-1.5"><input type="number" min="0" step="any" className="h-9 w-32 rounded-md border border-line px-2 text-sm" value={r.sale_quantity} onChange={setRow('sale_quantity')} placeholder="0" aria-label={`Quantity of ${mat?.name || 'item'} sold`} /></td>
+                          <td className="px-3 py-1.5"><input type="number" min="0" step="any" className="h-9 w-32 rounded-md border border-line px-2 text-sm" value={r.sale_rate} onChange={setRow('sale_rate')} placeholder="₹" aria-label={`Selling price of ${mat?.name || 'item'}`} /></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      )}
 
       <Card className="mb-4">
         <CardBody>

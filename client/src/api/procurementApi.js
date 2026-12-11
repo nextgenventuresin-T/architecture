@@ -14,6 +14,12 @@ import axiosClient from './axiosClient';
  *   PUT        /procurement/:id/receiving/:receiptId  correct a receiving record
  */
 export const procurementApi = {
+  // Trading sales: part / all of a procured line sold to a trading client, invoiced from here.
+  tradingOptions: () => axiosClient.get('/procurement/trading/options').then((r) => r.data.data),
+  saveSale: (payload) => axiosClient.put('/procurement/trading/sale', payload).then((r) => r.data.data),
+  releaseInvoice: (payload) => axiosClient.post('/procurement/trading/release', payload).then((r) => r.data.data),
+  saleBill: (billId) => axiosClient.get(`/procurement/trading/bills/${billId}`).then((r) => r.data.data),
+  shareSaleBill: (billId) => axiosClient.post(`/procurement/trading/bills/${billId}/share`, {}).then((r) => r.data.data),
   list: (params) => axiosClient.get('/procurement', { params }).then((r) => r.data.data),
   lookups: () => axiosClient.get('/procurement/lookups').then((r) => r.data.data),
   detail: (id) => axiosClient.get(`/procurement/${id}`).then((r) => r.data.data),

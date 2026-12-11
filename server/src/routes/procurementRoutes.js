@@ -37,6 +37,20 @@ router.get(
   controller.downloadBill
 );
 
+// --- Trading sales: release a GST invoice from procurement lines ---------
+// Before the procurement:view gate so Finance can release / share too.
+const trading = require('../services/tradingInvoiceService');
+const asyncHandler = require('../utils/asyncHandler');
+const canSell = requireRole(ROLES.ADMIN, ROLES.PROCUREMENT, ROLES.FINANCE, ROLES.PROJECT_MANAGER, ROLES.SITE_ENGINEER);
+const okJson = (res, data, status = 200) => res.status(status).json({ success: true, data });
+router.get('/trading/options', canSell, asyncHandler(async (req, res) => okJson(res, await trading.options())));
+router.put('/trading/sale', canSell, asyncHandler(async (req, res) => okJson(res, await trading.saveSale(req.body))));
+router.post('/trading/release', canSell, asyncHandler(async (req, res) => okJson(res, await trading.release(req.body, req.user.id), 201)));
+router.get('/trading/bills/:billId', canSell, [param('billId').isInt({ min: 1 }).toInt()], validate,
+  asyncHandler(async (req, res) => okJson(res, await trading.getSaleBill(req.params.billId))));
+router.post('/trading/bills/:billId/share', canSell, [param('billId').isInt({ min: 1 }).toInt()], validate,
+  asyncHandler(async (req, res) => okJson(res, await trading.shareSaleBill(req.params.billId, req.user.id))));
+
 router.use(requirePermission('procurement', 'view'));
 
 const STATUSES = [

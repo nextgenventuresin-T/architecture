@@ -291,6 +291,9 @@ async function deleteBill(id) {
   await getBill(id);
   await pool.query('DELETE FROM finance_documents WHERE bill_id = ?', [id]);
   await pool.query("DELETE FROM share_links WHERE kind = 'bill' AND ref_id = ?", [id]);
+  // Procurement lines it was released for can be invoiced again.
+  await pool.query('UPDATE procurement_requests SET sale_bill_id = NULL WHERE sale_bill_id = ?', [id]);
+  await pool.query('UPDATE client_payments SET bill_id = NULL WHERE bill_id = ?', [id]);
   await pool.query('DELETE FROM finance_bills WHERE id = ?', [id]);
   return { id: Number(id), deleted: true };
 }
