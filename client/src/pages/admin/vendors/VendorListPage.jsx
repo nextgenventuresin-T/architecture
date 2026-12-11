@@ -189,6 +189,7 @@ export default function VendorListPage() {
                 <th className="py-3 px-3">Contact Info</th>
                 <th className="py-3 px-3">Tax Details (GST / PAN)</th>
                 <th className="py-3 px-3">Dispatch Address</th>
+                <th className="py-3 px-3 text-center" title="Credit period: payment due = procurement date + these days">Invoice Days</th>
                 <th className="py-3 px-3 text-right">Orders / Spend</th>
                 <th className="py-3 px-3 text-center">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
@@ -197,11 +198,11 @@ export default function VendorListPage() {
             <tbody className="divide-y divide-line">
               {isLoading && vendors.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-xs text-ink-muted">Loading vendors list...</td>
+                  <td colSpan={10} className="py-12 text-center text-xs text-ink-muted">Loading vendors list...</td>
                 </tr>
               ) : vendors.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-xs text-ink-subtle">
+                  <td colSpan={10} className="py-12 text-center text-xs text-ink-subtle">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <p>{hasFilters ? 'No vendors match these filters.' : 'No vendors registered yet.'}</p>
                       {!hasFilters && (
@@ -256,6 +257,10 @@ export default function VendorListPage() {
 
                     <td className="py-3 px-3 text-ink-muted text-[11px] max-w-[180px] truncate" title={v.address || v.billingAddress || ''}>
                       {v.address || v.billingAddress || <span className="text-ink-subtle">—</span>}
+                    </td>
+
+                    <td className="py-3 px-3 text-center">
+                      <InvoiceDaysCell vendor={v} onSaved={(days) => setVendors((list) => list.map((x) => (x.id === v.id ? { ...x, invoiceDays: days } : x)))} />
                     </td>
 
                     <td className="py-3 px-3 text-right">
@@ -401,5 +406,35 @@ function VendorOverviewModal({ vendor, onClose, onEdit }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Invoice days edited straight in the list: saved when the field loses focus or Enter is pressed. */
+function InvoiceDaysCell({ vendor, onSaved }) {
+  const [value, setValue] = useState(String(vendor.invoiceDays ?? 30));
+  const [state, setState] = useState(null); // 'saving' | 'saved' | 'error'
+  useEffect(() => { setValue(String(vendor.invoiceDays ?? 30)); }, [vendor.invoiceDays]);
+  async function save() {
+    const n = value === '' ? 30 : Number(value);
+    if (!(n >= 0 && n <= 365)) { setState('error'); return; }
+    if (n === Number(vendor.invoiceDays ?? 30)) return;
+    setState('saving');
+    try {
+      await vendorApi.update(vendor.id, { invoice_days: Math.round(n) });
+      onSaved(Math.round(n));
+      setState('saved');
+      setTimeout(() => setState(null), 1500);
+    } catch { setState('error'); }
+  }
+  return (
+    <div className="inline-flex items-center gap-1">
+      <input
+        type="number" min="0" max="365" value={value} aria-label={`Invoice days for ${vendor.name}`}
+        onChange={(e) => { setValue(e.target.value); setState(null); }}
+        onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        className={`h-8 w-16 rounded-md border px-2 text-center text-xs tabular-nums ${state === 'error' ? 'border-danger' : 'border-line'}`}
+      />
+      <span className="w-8 text-left text-[10px] text-ink-subtle">{state === 'saving' ? '…' : state === 'saved' ? 'Saved' : state === 'error' ? '0-365' : 'days'}</span>
+    </div>
   );
 }

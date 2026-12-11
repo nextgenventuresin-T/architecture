@@ -20,7 +20,7 @@ const STATUS_OPTIONS = [
   { value: 'inactive', label: 'Inactive' },
 ];
 
-export default function ClientModal({ client, isOpen, onClose, onSaved }) {
+export default function ClientModal({ client, isOpen, onClose, onSaved, defaultTrading = false }) {
   if (!isOpen) return null;
 
   const isEdit = Boolean(client?.id);
@@ -47,6 +47,8 @@ export default function ClientModal({ client, isOpen, onClose, onSaved }) {
     efy: '',
     adherence: '',
     notes: '',
+    credit_days: '30',
+    is_trading: defaultTrading,
   });
 
   const [fieldErrors, setFieldErrors] = useState({});
@@ -81,6 +83,8 @@ export default function ClientModal({ client, isOpen, onClose, onSaved }) {
         efy: client.efy ?? '',
         adherence: client.adherence ?? '',
         notes: client.notes ?? '',
+        credit_days: String(client.creditDays ?? 30),
+        is_trading: Boolean(client.isTrading),
       });
     } else {
       setValues({
@@ -105,6 +109,8 @@ export default function ClientModal({ client, isOpen, onClose, onSaved }) {
         efy: '',
         adherence: '',
         notes: '',
+        credit_days: '30',
+        is_trading: defaultTrading,
       });
     }
     setFieldErrors({});
@@ -204,6 +210,8 @@ export default function ClientModal({ client, isOpen, onClose, onSaved }) {
       efy: values.efy.trim() || null,
       adherence: values.adherence.trim() || null,
       notes: values.notes.trim() || null,
+      credit_days: values.credit_days === '' ? 30 : Number(values.credit_days),
+      is_trading: Boolean(values.is_trading),
     };
 
     try {
@@ -287,6 +295,27 @@ export default function ClientModal({ client, isOpen, onClose, onSaved }) {
                   options={STATUS_OPTIONS}
                   error={fieldErrors.status}
                 />
+
+                <InputField
+                  label="Credit days"
+                  type="number"
+                  min="0"
+                  max="365"
+                  value={values.credit_days}
+                  onChange={set('credit_days')}
+                  error={fieldErrors.credit_days}
+                  hint="Invoice due date = invoice date + these days (default 30)."
+                />
+
+                <label className="flex items-start gap-2 rounded-xl border border-line px-3 py-2.5 text-sm text-ink sm:mt-7">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4"
+                    checked={Boolean(values.is_trading)}
+                    onChange={(e) => setValues((v) => ({ ...v, is_trading: e.target.checked }))}
+                  />
+                  <span><b>Trading client</b> - buys material / products from the company (listed under Trading Clients).</span>
+                </label>
 
                 <InputField
                   label="PAN / Tax ID"

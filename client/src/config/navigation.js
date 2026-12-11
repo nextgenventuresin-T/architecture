@@ -34,6 +34,7 @@ export const ADMIN_NAV = [
   { label: 'Projects / Sites', path: '/admin/projects', icon: Building2 },
   { label: 'Daily Work Updates', path: '/admin/daily-work', icon: ClipboardList },
   { label: 'Clients', path: '/admin/clients', icon: Briefcase },
+  { label: 'Trading Clients', path: '/admin/trading-clients', icon: ShoppingCart },
   { label: 'Contractors', path: '/admin/contractors', icon: HardHat },
   { label: 'Project Managers', path: '/admin/project-managers', icon: UserCheck },
   { label: 'Employees', path: '/admin/employees', icon: Users },

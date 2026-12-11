@@ -44,6 +44,8 @@ const clientRules = (isCreate) => [
   body('efy').optional({ nullable: true }).trim(),
   body('adherence').optional({ nullable: true }).trim(),
   body('notes').optional({ nullable: true }).trim(),
+  body('credit_days').optional({ nullable: true, checkFalsy: true }).isInt({ min: 0, max: 365 }).withMessage('Credit days must be 0 to 365.'),
+  body('is_trading').optional({ nullable: true }).isBoolean(),
 ];
 
 router.get(

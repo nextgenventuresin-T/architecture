@@ -25,11 +25,12 @@ const DOC_TYPES = {
 const PROFILE_FIELDS = [
   'name', 'address', 'gstin', 'state_name', 'state_code', 'email', 'phone', 'udyam',
   'bank_holder', 'bank_name', 'bank_account', 'bank_branch_ifsc', 'terms', 'jurisdiction',
-  'invoice_prefix', 'po_prefix',
+  'invoice_prefix', 'po_prefix', 'branch',
 ];
 
 const toProfile = (r) => ({
-  id: r.id, code: r.code, name: r.name, address: r.address, gstin: r.gstin,
+  id: r.id, code: r.code, name: r.name, branch: r.branch, label: r.branch ? `${r.name} (${r.branch})` : r.name,
+  address: r.address, gstin: r.gstin,
   stateName: r.state_name, stateCode: r.state_code, email: r.email, phone: r.phone, udyam: r.udyam,
   bankHolder: r.bank_holder, bankName: r.bank_name, bankAccount: r.bank_account, bankBranchIfsc: r.bank_branch_ifsc,
   terms: r.terms, jurisdiction: r.jurisdiction, invoicePrefix: r.invoice_prefix, poPrefix: r.po_prefix,
@@ -39,6 +40,35 @@ const toProfile = (r) => ({
 async function listProfiles() {
   const [rows] = await pool.query('SELECT * FROM company_profiles ORDER BY id');
   return rows.map(toProfile);
+}
+
+/** Add another company / GST registration for invoices (Finance > Company Details). */
+async function createProfile(payload) {
+  const name = String(payload.name || '').trim();
+  if (!name) throw ApiError.badRequest('Check the highlighted fields.', { name: 'Enter the company name.' });
+  const gstin = String(payload.gstin || '').trim().toUpperCase() || null;
+  if (gstin) {
+    const [[dup]] = await pool.query('SELECT id FROM company_profiles WHERE gstin = ?', [gstin]);
+    if (dup) throw ApiError.badRequest('Check the highlighted fields.', { gstin: 'A company with this GSTIN already exists.' });
+  }
+  const code = `co_${Date.now().toString(36)}`;
+  const [r] = await pool.query(
+    'INSERT INTO company_profiles (code, name, gstin, state_code) VALUES (?, ?, ?, ?)',
+    [code, name, gstin, gstin && /^\d{2}/.test(gstin) ? gstin.slice(0, 2) : null]
+  );
+  return updateProfile(r.insertId, { ...payload, name, gstin });
+}
+
+/** Remove a company that no invoice / purchase order uses yet. */
+async function deleteProfile(id) {
+  const [[row]] = await pool.query('SELECT id FROM company_profiles WHERE id = ?', [id]);
+  if (!row) throw ApiError.notFound('Company not found.');
+  const [[used]] = await pool.query('SELECT COUNT(*) AS n FROM finance_bills WHERE company_id = ?', [id]);
+  if (used.n > 0) throw ApiError.badRequest(`This company is on ${used.n} invoice(s) / purchase order(s), so it cannot be deleted.`);
+  const [[count]] = await pool.query('SELECT COUNT(*) AS n FROM company_profiles');
+  if (count.n <= 1) throw ApiError.badRequest('Keep at least one company.');
+  await pool.query('DELETE FROM company_profiles WHERE id = ?', [id]);
+  return { id: Number(id), deleted: true };
 }
 
 async function updateProfile(id, payload) {
@@ -247,13 +277,13 @@ async function getDocumentFile(id) {
 /** Options for the finance filter bar: clients, projects (with client) and sites (with project). */
 async function filterOptions() {
   const [[clients], [projects], [sites], [vendors]] = await Promise.all([
-    pool.query('SELECT id, name FROM clients ORDER BY name'),
+    pool.query('SELECT id, name, is_trading, credit_days FROM clients ORDER BY name'),
     pool.query('SELECT id, name, code, client_id FROM projects WHERE is_archived = 0 ORDER BY name'),
     pool.query('SELECT s.id, s.name, s.project_id FROM sites s JOIN projects p ON p.id = s.project_id WHERE p.is_archived = 0 ORDER BY s.name'),
     pool.query('SELECT id, name FROM vendors ORDER BY name'),
   ]);
   return {
-    clients: clients.map((c) => ({ id: c.id, name: c.name })),
+    clients: clients.map((c) => ({ id: c.id, name: c.name, isTrading: Boolean(c.is_trading), creditDays: c.credit_days != null ? Number(c.credit_days) : 30 })),
     projects: projects.map((p) => ({ id: p.id, name: p.name, code: p.code, clientId: p.client_id })),
     sites: sites.map((s) => ({ id: s.id, name: s.name, projectId: s.project_id })),
     vendors: vendors.map((v) => ({ id: v.id, name: v.name })),
@@ -261,6 +291,6 @@ async function filterOptions() {
 }
 
 module.exports = {
-  DOC_TYPES, listProfiles, updateProfile, listDocuments, getDocument, createDocument, updateDocument,
+  DOC_TYPES, listProfiles, updateProfile, createProfile, deleteProfile, listDocuments, getDocument, createDocument, updateDocument,
   deleteDocument, getDocumentFile, filterOptions,
 };

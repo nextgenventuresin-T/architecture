@@ -85,7 +85,7 @@ export default function BillsPanel({ scope, search, options, canManage = true })
           <table className="min-w-full text-xs">
             <thead className="bg-slate-50 text-left text-slate-600">
               <tr>
-                <th className="p-2">Date</th><th className="p-2">Number</th><th className="p-2">Type</th><th className="p-2">Party</th>
+                <th className="p-2">Date</th><th className="p-2">Due</th><th className="p-2">Number</th><th className="p-2">Type</th><th className="p-2">Party</th>
                 <th className="p-2">Project / site</th><th className="p-2 text-right">Taxable</th><th className="p-2 text-right">GST</th>
                 <th className="p-2 text-right">Total</th><th className="p-2" />
               </tr>
@@ -94,9 +94,10 @@ export default function BillsPanel({ scope, search, options, canManage = true })
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50">
                   <td className="p-2 whitespace-nowrap">{fmtDocDate(r.billDate)}</td>
+                  <td className="p-2 whitespace-nowrap">{r.dueDate ? fmtDocDate(r.dueDate) : '-'}</td>
                   <td className="p-2 font-semibold"><button type="button" className="hover:underline" onClick={() => open(r)}>{r.billNumber}</button></td>
                   <td className="p-2"><span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${TONE[r.kind] || ''}`}>{r.kindLabel}</span></td>
-                  <td className="p-2">{r.party?.name || '-'}</td>
+                  <td className="p-2">{r.party?.name || r.partyName || '-'}{r.source === 'procurement' && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] text-slate-600">from procurement</span>}</td>
                   <td className="p-2">{[r.projectName, r.siteName].filter(Boolean).join(' · ') || '-'}</td>
                   <td className="p-2 text-right">{inr(r.taxableTotal)}</td>
                   <td className="p-2 text-right">{inr(r.taxTotal)}</td>

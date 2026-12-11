@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, Save } from 'lucide-react';
+import { Building2, Save, Plus, Trash2 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import Button from '../ui/Button';
 import Alert from '../ui/Alert';
@@ -10,6 +10,7 @@ import { toApiError } from '../../api/axiosClient';
 
 const FIELDS = [
   ['name', 'Company name', 'input', true],
+  ['branch', 'Branch / state (e.g. PB, HR, RJ)', 'input'],
   ['gstin', 'GSTIN / UIN', 'input'],
   ['address', 'Address', 'textarea'],
   ['stateName', 'State name', 'input'],
@@ -47,12 +48,27 @@ export default function CompanyProfilesPanel({ canManage = true }) {
   const pick = (p) => { setActiveId(p.id); setValues(p); setErrors({}); setBanner(null); };
   const set = (k) => (e) => { setValues((v) => ({ ...v, [k]: e.target.value })); setErrors((x) => ({ ...x, [k]: undefined })); };
 
+  const startNew = () => { setActiveId('new'); setValues({ name: '' }); setErrors({}); setBanner(null); };
+  async function remove() {
+    const p = profiles.find((x) => x.id === activeId);
+    if (!p || !window.confirm(`Delete ${p.label || p.name}? This only works if no invoice uses it.`)) return;
+    try {
+      await financeDocsApi.deleteCompany(p.id);
+      const rest = profiles.filter((x) => x.id !== p.id);
+      setProfiles(rest);
+      if (rest[0]) pick(rest[0]);
+      setBanner({ tone: 'success', message: `${p.label || p.name} deleted.` });
+    } catch (e) { setBanner({ tone: 'error', message: toApiError(e).message }); }
+  }
+
   async function save() {
     setSaving(true); setBanner(null);
     try {
       const payload = Object.fromEntries(FIELDS.map(([k]) => [k, values[k] ?? null]));
-      const fresh = await financeDocsApi.updateCompany(activeId, payload);
-      setProfiles((list) => list.map((p) => (p.id === fresh.id ? fresh : p)));
+      const isNew = activeId === 'new';
+      const fresh = isNew ? await financeDocsApi.createCompany(payload) : await financeDocsApi.updateCompany(activeId, payload);
+      setProfiles((list) => (isNew ? [...list, fresh] : list.map((p) => (p.id === fresh.id ? fresh : p))));
+      setActiveId(fresh.id);
       setValues(fresh);
       setBanner({ tone: 'success', message: `${fresh.name} saved. New invoices and purchase orders use these details.` });
     } catch (e) {
@@ -70,15 +86,21 @@ export default function CompanyProfilesPanel({ canManage = true }) {
       <div className="flex flex-col gap-3 border-b border-slate-200 pb-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-bold text-slate-800">Company Details</h2>
-          <p className="text-xs text-slate-500">Printed on sales invoices and purchase orders. Invoices default to the first company, purchase orders to the second.</p>
+          <p className="text-xs text-slate-500">Printed on invoices and purchase orders. Pick the company (GST registration) on each invoice. Add one for every GSTIN you bill from.</p>
         </div>
-        <div className="flex gap-1 rounded-lg bg-slate-100 p-1">
+        <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
           {profiles.map((p) => (
             <button key={p.id} type="button" onClick={() => pick(p)}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${p.id === activeId ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
-              <Building2 className="h-3.5 w-3.5" aria-hidden="true" /> {p.name}
+              <Building2 className="h-3.5 w-3.5" aria-hidden="true" /> {p.label || p.name}
             </button>
           ))}
+          {canManage && (
+            <button type="button" onClick={startNew}
+              className={`flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium ${activeId === 'new' ? 'bg-white text-slate-900 shadow-sm' : 'text-brand-700'}`}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add company
+            </button>
+          )}
         </div>
       </div>
       {banner && <Alert tone={banner.tone}>{banner.message}</Alert>}
@@ -92,8 +114,9 @@ export default function CompanyProfilesPanel({ canManage = true }) {
         )))}
       </div>
       {canManage && (
-        <div className="flex justify-end">
-          <Button onClick={save} disabled={saving}><Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'Saving…' : 'Save company details'}</Button>
+        <div className="flex justify-between gap-2">
+          {activeId !== 'new' ? <Button variant="ghost" onClick={remove}><Trash2 className="h-4 w-4" aria-hidden="true" /> Delete company</Button> : <span />}
+          <Button onClick={save} disabled={saving}><Save className="h-4 w-4" aria-hidden="true" /> {saving ? 'Saving…' : activeId === 'new' ? 'Add company' : 'Save company details'}</Button>
         </div>
       )}
     </Card>

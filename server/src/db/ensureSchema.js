@@ -23,6 +23,7 @@ const STARTUP_MIGRATIONS = [
   '20261203_receipt_challan',
   '20261204_finance_documents',
   '20261205_bills_payroll',
+  '20261211_trading_due_dates',
   // One-time data reset (marked done in data_resets; never runs twice).
   '20261120_clear_procurement_movements_stock',
   '20261201_clear_daily_logs_jll_labour',
@@ -35,6 +36,8 @@ const startup = { startedAt: new Date().toISOString(), migrationErrors: [] };
 
 /** Columns the current code reads; reported by /api/health so a deploy can be checked. */
 const REQUIRED_COLUMNS = [
+  ['clients', 'is_trading'], ['clients', 'credit_days'], ['vendors', 'invoice_days'], ['finance_bills', 'due_date'],
+  ['client_payments', 'bill_id'], ['procurement_requests', 'trading_client_id'], ['procurement_requests', 'sale_bill_id'], ['company_profiles', 'branch'],
   ['projects', 'area_value'], ['sites', 'area_value'], ['task_subtasks', 'area_value'],
   ['procurement_requests', 'litres_per_unit'], ['procurement_requests', 'vendor_confirmed_at'],
   ['procurement_requests', 'bilty_number'], ['procurement_requests', 'received_bilty_number'],

@@ -29,7 +29,9 @@ import { clientApi } from '../../../api/clientApi';
 import { formatNumber, formatCurrency, formatDate } from '../../../utils/format';
 import SearchableSelect from '../../../components/ui/SearchableSelect';
 
-export default function ClientListPage() {
+/** Project clients, or (segment='trading') clients who buy material / products from the company. */
+export default function ClientListPage({ segment = 'project' }) {
+  const trading = segment === 'trading';
   const navigate = useNavigate();
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +49,7 @@ export default function ClientListPage() {
       const data = await clientApi.list({
         search: search.trim() || undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
+        segment,
         pageSize: 100,
       });
       setClients(data.clients ?? []);
@@ -55,7 +58,7 @@ export default function ClientListPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter]);
+  }, [search, statusFilter, segment]);
 
   useEffect(() => {
     load();
@@ -88,12 +91,14 @@ export default function ClientListPage() {
   return (
     <>
       <PageHeader
-        title="Clients & Projects"
-        description="Manage clients, tax compliance profiles, and full project history per client."
+        title={trading ? 'Trading Clients' : 'Clients & Projects'}
+        description={trading
+          ? 'Clients who buy material / products from the company. Credit days set each invoice\'s due date; see what they owe in Finance > Trading Client Receivables.'
+          : 'Manage clients, tax compliance profiles, and full project history per client.'}
         actions={
           <Button onClick={handleOpenCreate} className="gap-2">
             <Plus className="h-4 w-4" />
-            Add Client
+            {trading ? 'Add Trading Client' : 'Add Client'}
           </Button>
         }
       />
@@ -513,6 +518,7 @@ export default function ClientListPage() {
       <ClientModal
         isOpen={isModalOpen}
         client={selectedClient}
+        defaultTrading={trading}
         onClose={() => setIsModalOpen(false)}
         onSaved={() => load()}
       />

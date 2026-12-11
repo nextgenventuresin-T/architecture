@@ -55,6 +55,8 @@ const idRule = [param('id').isInt({ min: 1 }).toInt()];
 router.get('/filters', asyncHandler(async (req, res) => ok(res, await svc.filterOptions())));
 
 router.get('/companies', asyncHandler(async (req, res) => ok(res, await svc.listProfiles())));
+router.post('/companies', canManage, asyncHandler(async (req, res) => ok(res, await svc.createProfile(req.body), 201)));
+router.delete('/companies/:id', canManage, idRule, validate, asyncHandler(async (req, res) => ok(res, await svc.deleteProfile(req.params.id))));
 router.put('/companies/:id', canManage, idRule, validate,
   asyncHandler(async (req, res) => ok(res, await svc.updateProfile(req.params.id, req.body))));
 

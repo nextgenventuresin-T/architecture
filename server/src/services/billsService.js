@@ -24,6 +24,13 @@ const json = (v, fallback) => {
   if (typeof v === 'object') return v;
   try { return JSON.parse(v); } catch { return fallback; }
 };
+/** 'YYYY-MM-DD' + n days (calendar arithmetic in UTC, so the server's time zone never shifts it). */
+function addDays(isoDate, n) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || ''));
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + Number(n || 0)));
+  return d.toISOString().slice(0, 10);
+}
 const str = (v, max = 500) => (v == null ? null : String(v).trim().slice(0, max) || null);
 
 async function companyFor(kind, companyId, conn = pool) {
@@ -73,7 +80,7 @@ function taxModeFor(company, party, requested) {
 }
 
 const toCompany = (c) => (c ? {
-  id: c.id, name: c.name, address: c.address, gstin: c.gstin, stateName: c.state_name, stateCode: c.state_code,
+  id: c.id, name: c.name, branch: c.branch, label: c.branch ? `${c.name} (${c.branch})` : c.name, address: c.address, gstin: c.gstin, stateName: c.state_name, stateCode: c.state_code,
   email: c.email, phone: c.phone, udyam: c.udyam, bankHolder: c.bank_holder, bankName: c.bank_name,
   bankAccount: c.bank_account, bankBranchIfsc: c.bank_branch_ifsc, terms: c.terms, jurisdiction: c.jurisdiction,
 } : null);
@@ -82,7 +89,8 @@ function toBill(r, company) {
   const { items, taxable, tax, hsnSummary } = computeTotals(json(r.items, []), r.tax_mode);
   return {
     id: r.id, kind: r.kind, kindLabel: KINDS[r.kind]?.label || r.kind, companyId: r.company_id,
-    billNumber: r.bill_number, billDate: r.bill_date, clientId: r.client_id, vendorId: r.vendor_id,
+    billNumber: r.bill_number, billDate: r.bill_date, dueDate: r.due_date || null, source: r.source || null,
+    procurementBatchId: r.procurement_batch_id || null, clientId: r.client_id, vendorId: r.vendor_id,
     projectId: r.project_id, siteId: r.site_id, projectName: r.project_name || null, siteName: r.site_name || null,
     party: json(r.party, {}), consignee: json(r.consignee, null), meta: json(r.meta, {}),
     items, hsnSummary, taxMode: r.tax_mode, taxableTotal: taxable, taxTotal: tax,
@@ -118,8 +126,8 @@ async function listBills({ kind, clientId, projectId, siteId, search } = {}) {
   return rows.map((r) => {
     const b = toBill(r, null);
     return {
-      id: b.id, kind: b.kind, kindLabel: b.kindLabel, billNumber: b.billNumber, billDate: b.billDate,
-      partyName: b.party?.name || null, projectName: b.projectName, siteName: b.siteName,
+      id: b.id, kind: b.kind, kindLabel: b.kindLabel, billNumber: b.billNumber, billDate: b.billDate, dueDate: b.dueDate,
+      source: b.source, clientId: b.clientId, party: b.party, partyName: b.party?.name || null, projectName: b.projectName, siteName: b.siteName,
       taxableTotal: b.taxableTotal, taxTotal: b.taxTotal, grandTotal: b.grandTotal,
     };
   });
@@ -206,6 +214,12 @@ async function saveBill(id, payload, userId) {
   if (!items.length) errs.items = 'Add at least one item with a description and quantity.';
   if (Object.keys(errs).length) throw ApiError.badRequest('Check the highlighted fields.', errs);
   const roundOff = r2(Number(payload.round_off) || 0);
+  // Due date: as entered, else invoice date + the client's credit days (default 30). Not used on purchase orders.
+  let dueDate = payload.due_date ? String(payload.due_date).slice(0, 10) : null;
+  if (!dueDate && k !== 'vendor_po') {
+    const [[cd]] = clientId ? await pool.query('SELECT credit_days FROM clients WHERE id = ?', [clientId]) : [[null]];
+    dueDate = addDays(billDate, cd?.credit_days != null ? Number(cd.credit_days) : 30);
+  }
   const grand = r2(taxable + tax + roundOff);
 
   let billNumber = str(payload.bill_number, 80);
@@ -235,7 +249,9 @@ async function saveBill(id, payload, userId) {
       company_id: company?.id || null, bill_number: billNumber, bill_date: billDate, client_id: clientId, vendor_id: vendorId,
       project_id: projectId, site_id: siteId, party: JSON.stringify(party), consignee: consignee ? JSON.stringify(consignee) : null,
       meta: JSON.stringify(meta), items: JSON.stringify(itemsToStore), tax_mode: taxMode, taxable_total: taxable,
-      tax_total: tax, round_off: roundOff, grand_total: grand, notes: str(payload.notes, 2000),
+      tax_total: tax, round_off: roundOff, grand_total: grand, notes: str(payload.notes, 2000), due_date: dueDate,
+      source: str(payload.source, 20) || existing?.source || null,
+      procurement_batch_id: payload.procurement_batch_id ? Number(payload.procurement_batch_id) : existing?.procurementBatchId || null,
     };
     let billId = id;
     if (id) {
@@ -303,5 +319,5 @@ async function resolveShareLink(token) {
 
 module.exports = {
   KINDS, listBills, getBill, saveBill, deleteBill, nextNumber, createShareLink, resolveShareLink,
-  computeTotals, toCompany,
+  computeTotals, toCompany, addDays,
 };

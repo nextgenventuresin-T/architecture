@@ -45,6 +45,7 @@ router.post(
     body('email').optional().trim(),
     body('gst_number').optional().trim(),
     body('pan_number').optional().trim(),
+    body('invoice_days').optional({ nullable: true, checkFalsy: true }).isInt({ min: 0, max: 365 }).withMessage('Invoice days must be 0 to 365.'),
     body('status').optional().isIn(['active', 'inactive']),
   ],
   validate,
@@ -57,6 +58,8 @@ router.patch(
   [
     param('id').isInt({ min: 1 }),
     body('name').optional().trim().notEmpty().withMessage('Vendor name cannot be empty'),
+    body('invoice_days').optional({ nullable: true, checkFalsy: true }).isInt({ min: 0, max: 365 }).withMessage('Invoice days must be 0 to 365.'),
+    body('invoiceDays').optional({ nullable: true, checkFalsy: true }).isInt({ min: 0, max: 365 }).withMessage('Invoice days must be 0 to 365.'),
   ],
   validate,
   controller.update

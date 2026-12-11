@@ -20,6 +20,7 @@ export default function VendorFormModal({ isOpen, onClose, onSaved, vendor = nul
   const [bankName, setBankName] = useState('');
   const [bankAccountNumber, setBankAccountNumber] = useState('');
   const [bankIfsc, setBankIfsc] = useState('');
+  const [invoiceDays, setInvoiceDays] = useState('30');
   const [status, setStatus] = useState('active');
   const [notes, setNotes] = useState('');
 
@@ -46,6 +47,7 @@ export default function VendorFormModal({ isOpen, onClose, onSaved, vendor = nul
       setBankName(vendor.bank_name || vendor.bankName || '');
       setBankAccountNumber(vendor.bank_account_number || vendor.bankAccountNumber || '');
       setBankIfsc(vendor.bank_ifsc || vendor.bankIfsc || '');
+      setInvoiceDays(String(vendor.invoiceDays ?? vendor.invoice_days ?? 30));
       setStatus(vendor.status || 'active');
       setNotes(vendor.notes || '');
     } else {
@@ -61,6 +63,7 @@ export default function VendorFormModal({ isOpen, onClose, onSaved, vendor = nul
       setBankName('');
       setBankAccountNumber('');
       setBankIfsc('');
+      setInvoiceDays('30');
       setStatus('active');
       setNotes('');
     }
@@ -90,6 +93,7 @@ export default function VendorFormModal({ isOpen, onClose, onSaved, vendor = nul
       bank_name: bankName.trim() || null,
       bank_account_number: bankAccountNumber.trim() || null,
       bank_ifsc: bankIfsc.trim() || null,
+      invoice_days: invoiceDays === '' ? 30 : Number(invoiceDays),
       status,
       notes: notes.trim() || null,
     };
@@ -269,6 +273,19 @@ export default function VendorFormModal({ isOpen, onClose, onSaved, vendor = nul
               placeholder="HDFC0001234"
               className="w-full font-mono rounded-lg border border-line bg-white px-3 py-2 text-xs text-ink focus:border-brand-500 focus:outline-none uppercase"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-ink mb-1">Invoice days (credit period)</label>
+            <input
+              type="number"
+              min="0"
+              max="365"
+              value={invoiceDays}
+              onChange={(e) => setInvoiceDays(e.target.value)}
+              className="w-full rounded-lg border border-line bg-white px-3 py-2 text-xs text-ink focus:border-brand-500 focus:outline-none"
+            />
+            <p className="mt-1 text-[10px] text-ink-subtle">Payment due = procurement date + these days.</p>
           </div>
 
           {/* Addresses */}

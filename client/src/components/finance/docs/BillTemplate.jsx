@@ -79,7 +79,7 @@ const BillTemplate = forwardRef(function BillTemplate({ bill }, ref) {
     ]
     : [
       [['Invoice No.', bill.billNumber], ['Dated', fmtDocDate(bill.billDate)]],
-      [['Delivery Note', m.deliveryNote], ['Mode/Terms of Payment', m.termsOfPayment]],
+      [['Delivery Note', m.deliveryNote], ['Mode/Terms of Payment', [m.termsOfPayment, bill.dueDate ? `Due on ${fmtDocDate(bill.dueDate)}` : null].filter(Boolean).join(' · ')]],
       [['Reference No. & Date.', [m.referenceNo, fmtDocDate(m.referenceDate)].filter(Boolean).join(' dt. ')], ['Other References', m.otherReferences]],
       [["Buyer's Order No.", m.buyerOrderNo], ['Dated', fmtDocDate(m.buyerOrderDate)]],
       [['Dispatch Doc No.', m.dispatchDocNo], ['Delivery Note Date', fmtDocDate(m.deliveryNoteDate)]],

@@ -120,6 +120,7 @@ export default function AppRoutes() {
         <Route path="projects/:id/sites/:siteId/activity/new" element={<SiteActivityFormPage />} />
 
         <Route path="clients" element={<ClientListPage />} />
+        <Route path="trading-clients" element={<ClientListPage key="trading" segment="trading" />} />
 
         {/* Interface 4 — Contractor Management. Declared before the placeholder
             loop so these paths win over the generic module screen. */}
@@ -212,6 +213,7 @@ export default function AppRoutes() {
             m.path !== '/admin/staff-attendance' &&
             m.path !== '/admin/daily-work' &&
             m.path !== '/admin/clients' &&
+            m.path !== '/admin/trading-clients' &&
             m.path !== '/admin/contractors' &&
             m.path !== '/admin/project-managers' &&
             m.path !== '/admin/employees' &&

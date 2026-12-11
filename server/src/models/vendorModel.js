@@ -60,6 +60,7 @@ async function findAll({ search = '', status = 'all', city = '', page = 1, pageS
       bankName: r.bank_name,
       bankAccountNumber: r.bank_account_number,
       bankIfsc: r.bank_ifsc,
+      invoiceDays: r.invoice_days != null ? Number(r.invoice_days) : 30,
       status: r.status,
       notes: r.notes,
       procurementCount: Number(r.procurement_count || 0),
@@ -103,6 +104,7 @@ async function findById(id) {
     bankName: r.bank_name,
     bankAccountNumber: r.bank_account_number,
     bankIfsc: r.bank_ifsc,
+    invoiceDays: r.invoice_days != null ? Number(r.invoice_days) : 30,
     status: r.status,
     notes: r.notes,
     procurements: procurements.map((p) => ({
@@ -124,13 +126,20 @@ async function findById(id) {
   };
 }
 
+/** Vendor credit period in days (default 30). */
+function invoiceDays(payload) {
+  const v = payload.invoiceDays ?? payload.invoice_days;
+  const n = Number(v);
+  return v === undefined || v === null || v === '' || !(n >= 0) ? 30 : Math.min(365, Math.round(n));
+}
+
 async function create(payload) {
   const [res] = await pool.query(
     `INSERT INTO vendors (
       name, contact_person, phone, email, gst_number, pan_number,
       address, city, billing_address, bank_name, bank_account_number, bank_ifsc,
-      status, notes
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      status, notes, invoice_days
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       payload.name.trim(),
       payload.contact_person ? payload.contact_person.trim() : null,
@@ -146,6 +155,7 @@ async function create(payload) {
       payload.bank_ifsc ? payload.bank_ifsc.trim() : null,
       payload.status || 'active',
       payload.notes ? payload.notes.trim() : null,
+      invoiceDays(payload),
     ]
   );
   return findById(res.insertId);
@@ -179,6 +189,8 @@ async function update(id, payload) {
     notes: 'notes',
   };
 
+  const days = payload.invoiceDays !== undefined || payload.invoice_days !== undefined ? invoiceDays(payload) : undefined;
+  if (days !== undefined) { fields.push('invoice_days = ?'); params.push(days); }
   for (const [key, col] of Object.entries(mapping)) {
     if (payload[key] !== undefined) {
       fields.push(`${col} = ?`);

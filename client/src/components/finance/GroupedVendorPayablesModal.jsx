@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import DueBadge from './DueBadge';
 import { Search, Download, ChevronLeft, ChevronRight } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
@@ -159,6 +160,7 @@ export default function GroupedVendorPayablesModal({ isOpen, onClose, group, onE
               <tr>
                 <th className="px-3 py-2 text-left">Bill / PO #</th>
                 <th className="px-3 py-2 text-left">Date</th>
+                <th className="px-3 py-2 text-left">Due Date</th>
                 <th className="px-3 py-2 text-left">Project / Site</th>
                 <th className="px-3 py-2 text-left">Material / Item</th>
                 <th className="px-3 py-2 text-right">Quantity</th>
@@ -173,7 +175,7 @@ export default function GroupedVendorPayablesModal({ isOpen, onClose, group, onE
             <tbody className="divide-y divide-slate-200 bg-white">
               {pagedBills.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-3 py-6 text-center text-slate-500">
+                  <td colSpan={12} className="px-3 py-6 text-center text-slate-500">
                     No matching non-zero bill records found.
                   </td>
                 </tr>
@@ -186,6 +188,7 @@ export default function GroupedVendorPayablesModal({ isOpen, onClose, group, onE
                     <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
                       {b.purchaseDate ? String(b.purchaseDate).slice(0, 10) : '-'}
                     </td>
+                    <td className="px-3 py-2"><DueBadge dueDate={b.dueDate} daysToDue={b.daysToDue} state={b.dueState} compact /></td>
                     <td className="px-3 py-2 text-slate-800 whitespace-nowrap">
                       {b.projectName} <span className="text-slate-400">({b.siteName})</span>
                     </td>

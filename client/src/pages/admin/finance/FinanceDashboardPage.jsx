@@ -34,6 +34,7 @@ import GroupedBudgetVsActualModal from '../../../components/finance/GroupedBudge
 import GroupedProcurementLedgerModal from '../../../components/finance/GroupedProcurementLedgerModal';
 import ProcurementLedgerPanel from '../../../components/finance/ProcurementLedgerPanel';
 import GroupedVendorPayablesModal from '../../../components/finance/GroupedVendorPayablesModal';
+import DueBadge from '../../../components/finance/DueBadge';
 import { CostSplitLine } from '../../../components/tasks/CostSplitRows';
 import FinanceFilterBar from '../../../components/finance/FinanceFilterBar';
 import FinanceDocumentsPanel from '../../../components/finance/FinanceDocumentsPanel';
@@ -1339,6 +1340,7 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                     <th className="px-3 py-2.5 text-right font-mono">Total Purchases (₹)</th>
                     <th className="px-3 py-2.5 text-right font-mono text-emerald-700">Total Paid (₹)</th>
                     <th className="px-3 py-2.5 text-right font-mono text-amber-700">Balance Due (₹)</th>
+                    <th className="px-3 py-2.5 text-left">Next Due</th>
                     <th className="px-3 py-2.5 text-center">Action</th>
                   </tr>
                 </thead>
@@ -1365,6 +1367,19 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                       <td className="px-3 py-2.5 text-right font-mono font-bold text-amber-700 whitespace-nowrap">
                         ₹{g.totalDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        {(() => {
+                          const open = g.bills.filter((b) => b.amountDue > 0 && b.dueDate).sort((x, y) => String(x.dueDate).localeCompare(String(y.dueDate)));
+                          const overdue = open.filter((b) => b.dueState === 'overdue').length;
+                          if (!open.length) return <span className="text-slate-400">-</span>;
+                          return (
+                            <>
+                              <DueBadge dueDate={open[0].dueDate} daysToDue={open[0].daysToDue} state={open[0].dueState} compact />
+                              {overdue > 0 && <span className="ml-1 rounded bg-red-100 px-1 text-[10px] font-semibold text-red-700">{overdue} overdue</span>}
+                            </>
+                          );
+                        })()}
+                      </td>
                       <td className="px-3 py-2.5 text-center whitespace-nowrap">
                         <Button
                           variant="secondary"
@@ -1389,6 +1404,7 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                   <tr>
                     <th className="px-3 py-2.5 text-left">Vendor</th>
                     <th className="px-3 py-2.5 text-left">Purchase Date</th>
+                    <th className="px-3 py-2.5 text-left" title="Procurement date + vendor invoice days">Due Date</th>
                     <th className="px-3 py-2.5 text-left">Bill / Invoice #</th>
                     <th className="px-3 py-2.5 text-left">Project / Site</th>
                     <th className="px-3 py-2.5 text-left">Material / Item</th>
@@ -1410,6 +1426,9 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
                       </td>
                       <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
                         {r.purchaseDate ? String(r.purchaseDate).slice(0, 10) : '-'}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap" title={`Raised ${r.raisedOn || ''} + ${r.invoiceDays ?? 30} invoice days`}>
+                        <DueBadge dueDate={r.dueDate} daysToDue={r.daysToDue} state={r.dueState} />
                       </td>
                       <td className="px-3 py-2 font-mono text-xs text-blue-600 whitespace-nowrap">
                         {r.invoiceBillNumber}

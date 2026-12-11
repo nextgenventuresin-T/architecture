@@ -1130,7 +1130,12 @@ async function getVendorPayables({ vendorId, projectId, siteId, clientId, search
       COALESCE(pr.total_amount, ROUND(pr.quantity * COALESCE(pr.purchase_rate, pr.estimated_rate, 0), 2)) AS total_amount,
       COALESCE((SELECT SUM(amount) FROM vendor_payments vp WHERE vp.procurement_request_id = pr.id), pr.amount_paid, 0) AS amount_paid,
       pr.payment_status,
-      pr.remarks
+      pr.remarks,
+      -- Due date = the day the procurement was raised + the vendor's invoice days (credit period).
+      DATE_FORMAT(pr.created_at, '%Y-%m-%d') AS raised_on,
+      COALESCE(v.invoice_days, 30) AS invoice_days,
+      DATE_FORMAT(DATE_ADD(DATE(pr.created_at), INTERVAL COALESCE(v.invoice_days, 30) DAY), '%Y-%m-%d') AS due_date,
+      DATEDIFF(DATE_ADD(DATE(pr.created_at), INTERVAL COALESCE(v.invoice_days, 30) DAY), CURDATE()) AS days_to_due
     FROM procurement_requests pr
     LEFT JOIN vendors v ON v.id = pr.vendor_id
     LEFT JOIN projects p ON p.id = pr.project_id
@@ -1192,6 +1197,11 @@ async function getVendorPayables({ vendorId, projectId, siteId, clientId, search
         amountDue: due,
         paymentStatus: payStatus,
         remarks: r.remarks || '-',
+        raisedOn: r.raised_on,
+        invoiceDays: Number(r.invoice_days),
+        dueDate: r.due_date,
+        daysToDue: due > 0 ? Number(r.days_to_due) : null,
+        dueState: due <= 0 ? 'paid' : Number(r.days_to_due) < 0 ? 'overdue' : Number(r.days_to_due) <= 7 ? 'due_soon' : 'upcoming',
       };
     }),
     summary: {

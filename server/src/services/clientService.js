@@ -10,6 +10,13 @@ function num(v, def = 0) {
   return isNaN(n) ? def : n;
 }
 
+const truthy = (v) => v === true || v === 1 || v === '1' || v === 'true';
+/** Credit period in days (default 30): invoice due date = invoice date + credit days. */
+function creditDays(v) {
+  const n = Number(v);
+  return v === undefined || v === null || v === '' || !(n >= 0) ? 30 : Math.min(365, Math.round(n));
+}
+
 async function getClientProjects(clientId) {
   const [rows] = await pool.query(
     `SELECT
@@ -102,6 +109,8 @@ function formatClient(r, projects = []) {
     efy: r.efy,
     adherence: r.adherence,
     notes: r.notes,
+    isTrading: Boolean(r.is_trading),
+    creditDays: r.credit_days != null ? Number(r.credit_days) : 30,
     projects: projectList,
     projectCount: projectList.length,
     totalContractValue,
@@ -118,6 +127,7 @@ async function list(query = {}) {
   const { rows, total } = await clientModel.findAll({
     search: query.search?.trim(),
     status: query.status?.trim(),
+    segment: query.segment?.trim(),
     page,
     pageSize,
   });
@@ -171,6 +181,8 @@ async function create(payload) {
     efy: (payload.efy || '').trim() || null,
     adherence: (payload.adherence || '').trim() || null,
     notes: (payload.notes || '').trim() || null,
+    is_trading: truthy(payload.isTrading ?? payload.is_trading) ? 1 : 0,
+    credit_days: creditDays(payload.creditDays ?? payload.credit_days),
   });
   return getById(id);
 }
@@ -216,6 +228,8 @@ async function update(id, payload) {
   if (payload.efy !== undefined) updateData.efy = (payload.efy || '').trim() || null;
   if (payload.adherence !== undefined) updateData.adherence = (payload.adherence || '').trim() || null;
   if (payload.notes !== undefined) updateData.notes = (payload.notes || '').trim() || null;
+  if (payload.isTrading !== undefined || payload.is_trading !== undefined) updateData.is_trading = truthy(payload.isTrading ?? payload.is_trading) ? 1 : 0;
+  if (payload.creditDays !== undefined || payload.credit_days !== undefined) updateData.credit_days = creditDays(payload.creditDays ?? payload.credit_days);
 
   await clientModel.update(id, updateData);
   return getById(id);

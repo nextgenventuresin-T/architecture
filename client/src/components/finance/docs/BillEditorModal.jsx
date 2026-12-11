@@ -15,6 +15,12 @@ export const BILL_KINDS = [
 ];
 const GST_RATES = [0, 5, 12, 18, 28];
 const blankItem = () => ({ description: '', details: '', hsn: '', dueOn: '', quantity: '', unit: 'Nos', rate: '', discountPct: '', gstRate: 18 });
+/** 'YYYY-MM-DD' + n days. */
+export const addDaysIso = (iso, n) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  if (!m) return '';
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + Number(n || 0))).toISOString().slice(0, 10);
+};
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const inr = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -38,12 +44,14 @@ export default function BillEditorModal({ bill, kind: initialKind = 'sales_invoi
   const editing = Boolean(bill?.id);
   const [v, setV] = useState(() => (editing ? {
     kind: bill.kind, company_id: bill.companyId || '', bill_number: bill.billNumber, bill_date: toDateInputValue(bill.billDate),
+    due_date: toDateInputValue(bill.dueDate), due_touched: Boolean(bill.dueDate),
     client_id: bill.clientId || '', vendor_id: bill.vendorId || '', project_id: bill.projectId || '', site_id: bill.siteId || '',
     party: bill.party || {}, consignee: bill.consignee || {}, meta: bill.meta || {}, tax_mode: bill.taxMode || 'auto',
     round: Number(bill.roundOff) !== 0, notes: bill.notes || '',
     items: (bill.items || []).map((it) => ({ ...it, dueOn: toDateInputValue(it.dueOn) })),
   } : {
-    kind: initialKind, company_id: '', bill_number: '', bill_date: todayIso(), client_id: preset.clientId || '', vendor_id: '',
+    kind: initialKind, company_id: '', bill_number: '', bill_date: todayIso(), due_date: '', due_touched: false,
+    client_id: preset.clientId || '', vendor_id: '',
     project_id: preset.projectId || '', site_id: preset.siteId || '', party: {}, consignee: {}, meta: {}, tax_mode: 'auto',
     round: true, notes: '', items: [blankItem()],
   }));
@@ -69,6 +77,13 @@ export default function BillEditorModal({ bill, kind: initialKind = 'sales_invoi
   const projectOptions = v.client_id && !isPo ? projects.filter((p) => String(p.clientId) === String(v.client_id)) : projects;
   const siteOptions = v.project_id ? sites.filter((s) => String(s.projectId) === String(v.project_id)) : [];
   const company = companies.find((c) => String(c.id) === String(v.company_id));
+  const client = clients.find((c) => String(c.id) === String(v.client_id));
+  const creditDays = client?.creditDays ?? 30;
+  // Due date follows the invoice date + the client's credit days until it is changed by hand.
+  useEffect(() => {
+    if (v.kind === 'vendor_po' || v.due_touched) return;
+    setV((x) => ({ ...x, due_date: addDaysIso(x.bill_date, creditDays) }));
+  }, [v.kind, v.bill_date, creditDays, v.due_touched]);
 
   // Live totals (the server recalculates the same way on save).
   const totals = useMemo(() => {
@@ -92,6 +107,7 @@ export default function BillEditorModal({ bill, kind: initialKind = 'sales_invoi
     try {
       const payload = {
         kind: v.kind, company_id: v.company_id || null, bill_number: v.bill_number, bill_date: v.bill_date,
+        due_date: isPo ? null : v.due_date || null,
         client_id: isPo ? null : v.client_id || null, vendor_id: isPo ? v.vendor_id || null : null,
         project_id: v.project_id || null, site_id: v.site_id || null, party: v.party, consignee: isPo ? null : v.consignee,
         meta: v.meta, tax_mode: v.tax_mode, round_off: totals.roundOff, notes: v.notes, items: v.items,
@@ -120,12 +136,17 @@ export default function BillEditorModal({ bill, kind: initialKind = 'sales_invoi
       )}>
       <div className="space-y-4">
         {error && <Alert tone="error">{error}</Alert>}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
           <SelectField label="Type" value={v.kind} onChange={set('kind')} disabled={editing} options={BILL_KINDS} />
           <SelectField label="Company" value={v.company_id} onChange={set('company_id')}
-            options={companies.map((c) => ({ value: c.id, label: c.name }))} />
+            options={companies.map((c) => ({ value: c.id, label: c.label || c.name }))} />
           <InputField label={isPo ? 'PO number' : 'Invoice number'} value={v.bill_number} onChange={set('bill_number')} error={errors.bill_number} hint="Suggested automatically; you can change it." />
           <InputField label="Date" type="date" required value={v.bill_date} onChange={set('bill_date')} error={errors.bill_date} />
+          {!isPo && (
+            <InputField label="Due date" type="date" value={v.due_date}
+              onChange={(e) => setV((x) => ({ ...x, due_date: e.target.value, due_touched: Boolean(e.target.value) }))}
+              hint={v.due_touched ? 'Set by hand' : `Invoice date + ${creditDays} credit days`} />
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
