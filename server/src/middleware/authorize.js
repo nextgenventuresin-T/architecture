@@ -88,6 +88,25 @@ function requirePermission(module, action) {
   };
 }
 
+/**
+ * Passes when the user holds ANY of the given 'module:action' permissions.
+ * e.g. requireAnyPermission('projects:view', 'finance:view')
+ */
+function requireAnyPermission(...permissions) {
+  return async (req, res, next) => {
+    try {
+      if (!req.user) return next(ApiError.unauthorized());
+      for (const permission of permissions) {
+        const [module, action] = permission.split(':');
+        if (await can(req, module, action)) return next();
+      }
+      return next(ApiError.forbidden('You do not have permission to do this.'));
+    } catch (error) {
+      return next(error);
+    }
+  };
+}
+
 /** True when the user may see this project. */
 async function canAccessProject(req, projectId) {
   if (projectId === null || projectId === undefined) return true;
@@ -162,5 +181,5 @@ function attachAccessContext() {
 
 module.exports = {
   loadContext, can, canAccessProject, canAccessSite,
-  requirePermission, requireProjectAccess, requireSiteAccess, attachAccessContext,
+  requirePermission, requireAnyPermission, requireProjectAccess, requireSiteAccess, attachAccessContext,
 };

@@ -249,6 +249,8 @@ export default function AppRoutes() {
         <Route path="expenses/:id/edit" element={<ExpenseFormPage mode="edit" basePath="/finance" />} />
         <Route path="approvals" element={<ApprovalsPage basePath="/finance" />} />
         <Route path="reports" element={<ReportsDashboardPage basePath="/finance" />} />
+        <Route path="clients" element={<ClientListPage />} />
+        <Route path="trading-clients" element={<ClientListPage key="trading" segment="trading" />} />
       </Route>
 
       <Route

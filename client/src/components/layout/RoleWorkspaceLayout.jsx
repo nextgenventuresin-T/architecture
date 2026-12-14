@@ -25,6 +25,8 @@ const ROLE_MODULES = {
   [ROLES.FINANCE]: [
     myPortalFor('/finance'),
     { label: 'Finance', path: '/finance', permission: 'finance:view' },
+    { label: 'Clients', path: '/finance/clients', permission: 'finance:view' },
+    { label: 'Trading Clients', path: '/finance/trading-clients', permission: 'finance:view' },
     approvalsFor('/finance'),
     reportsFor('/finance'),
   ],

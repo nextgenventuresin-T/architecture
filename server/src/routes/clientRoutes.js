@@ -4,8 +4,13 @@ const express = require('express');
 const { body, param, query } = require('express-validator');
 const validate = require('../middleware/validate');
 const { requireAuth } = require('../middleware/authMiddleware');
-const { requirePermission } = require('../middleware/authorize');
+const { requireAnyPermission } = require('../middleware/authorize');
 const controller = require('../controllers/clientController');
+
+// Clients are managed from Projects (admin / PM) and from Finance.
+const canView = requireAnyPermission('projects:view', 'finance:view');
+const canCreate = requireAnyPermission('projects:create', 'finance:create');
+const canEdit = requireAnyPermission('projects:edit', 'finance:edit');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -50,7 +55,7 @@ const clientRules = (isCreate) => [
 
 router.get(
   '/',
-  requirePermission('projects', 'view'),
+  canView,
   [
     query('page').optional().isInt({ min: 1 }).toInt(),
     query('pageSize').optional().isInt({ min: 1, max: 100 }).toInt(),
@@ -63,7 +68,7 @@ router.get(
 
 router.get(
   '/:id',
-  requirePermission('projects', 'view'),
+  canView,
   [param('id').isInt({ min: 1 })],
   validate,
   controller.detail
@@ -71,7 +76,7 @@ router.get(
 
 router.get(
   '/:id/projects',
-  requirePermission('projects', 'view'),
+  canView,
   [param('id').isInt({ min: 1 })],
   validate,
   controller.projects
@@ -79,7 +84,7 @@ router.get(
 
 router.post(
   '/',
-  requirePermission('projects', 'create'),
+  canCreate,
   clientRules(true),
   validate,
   controller.create
@@ -87,7 +92,7 @@ router.post(
 
 router.patch(
   '/:id',
-  requirePermission('projects', 'edit'),
+  canEdit,
   [param('id').isInt({ min: 1 }), ...clientRules(false)],
   validate,
   controller.update
@@ -95,7 +100,7 @@ router.patch(
 
 router.delete(
   '/:id',
-  requirePermission('projects', 'edit'),
+  canEdit,
   [param('id').isInt({ min: 1 })],
   validate,
   controller.remove
