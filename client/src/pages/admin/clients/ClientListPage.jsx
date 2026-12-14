@@ -28,10 +28,22 @@ import ClientModal from '../../../components/clients/ClientModal';
 import { clientApi } from '../../../api/clientApi';
 import { formatNumber, formatCurrency, formatDate } from '../../../utils/format';
 import SearchableSelect from '../../../components/ui/SearchableSelect';
+import { useAuth } from '../../../hooks/useAuth';
+import { hasPermission } from '../../../components/layout/RoleWorkspaceLayout';
+import { ROLES } from '../../../config/roles';
 
-/** Project clients, or (segment='trading') clients who buy material / products from the company. */
-export default function ClientListPage({ segment = 'project' }) {
+/**
+ * Project clients, or (segment='trading') clients who buy material / products from the company.
+ * `embedded` renders it inside another page (Finance tabs) without its own page header.
+ */
+export default function ClientListPage({ segment = 'project', embedded = false }) {
   const trading = segment === 'trading';
+  const { user } = useAuth();
+  // Mirrors the API: list needs projects:view, add needs projects:create, edit/delete projects:edit.
+  const canCreate = hasPermission(user, 'projects:create');
+  const canEdit = hasPermission(user, 'projects:edit');
+  // Project pages live in the admin workspace only.
+  const canOpenProjects = user?.role === ROLES.ADMIN;
   const navigate = useNavigate();
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -90,18 +102,37 @@ export default function ClientListPage({ segment = 'project' }) {
 
   return (
     <>
-      <PageHeader
-        title={trading ? 'Trading Clients' : 'Clients & Projects'}
-        description={trading
-          ? 'Clients who buy material / products from the company. Credit days set each invoice\'s due date; see what they owe in Finance > Trading Client Receivables.'
-          : 'Manage clients, tax compliance profiles, and full project history per client.'}
-        actions={
-          <Button onClick={handleOpenCreate} className="gap-2">
-            <Plus className="h-4 w-4" />
-            {trading ? 'Add Trading Client' : 'Add Client'}
-          </Button>
-        }
-      />
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-800">{trading ? 'Trading Clients' : 'Clients'}</h2>
+            <p className="text-xs text-slate-500">
+              {trading
+                ? 'Clients who buy material / products from the company. Credit days set each invoice\'s due date.'
+                : 'Project clients with their tax details, contacts and project history.'}
+            </p>
+          </div>
+          {canCreate && (
+            <Button onClick={handleOpenCreate} className="gap-2">
+              <Plus className="h-4 w-4" />
+              {trading ? 'Add Trading Client' : 'Add Client'}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <PageHeader
+          title={trading ? 'Trading Clients' : 'Clients & Projects'}
+          description={trading
+            ? 'Clients who buy material / products from the company. Credit days set each invoice\'s due date; see what they owe in Finance > Trading Client Receivables.'
+            : 'Manage clients, tax compliance profiles, and full project history per client.'}
+          actions={canCreate ? (
+            <Button onClick={handleOpenCreate} className="gap-2">
+              <Plus className="h-4 w-4" />
+              {trading ? 'Add Trading Client' : 'Add Client'}
+            </Button>
+          ) : null}
+        />
+      )}
 
       {error && <Alert tone="error" className="mb-4">{error.message}</Alert>}
 
@@ -298,20 +329,24 @@ export default function ClientListPage({ segment = 'project' }) {
                           {/* Actions */}
                           <td className="px-5 py-4 text-right">
                             <div className="inline-flex items-center gap-1.5">
-                              <Link
+                              {canOpenProjects && <Link
                                 to={`/admin/projects/new?client_id=${c.id}`}
                                 className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50/70 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100 transition-colors"
                                 title={`Start new project for ${c.name}`}
                               >
                                 <Plus className="h-3.5 w-3.5" />
                                 Start Project
-                              </Link>
-                              <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(c)} aria-label="Edit">
-                                <Edit2 className="h-4 w-4" />
-                              </Button>
-                              <Button variant="ghost" size="sm" onClick={() => handleDelete(c)} aria-label="Delete" className="text-red-600 hover:text-red-700">
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                              </Link>}
+                              {canEdit && (
+                                <>
+                                  <Button variant="ghost" size="sm" onClick={() => handleOpenEdit(c)} aria-label="Edit">
+                                    <Edit2 className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="sm" onClick={() => handleDelete(c)} aria-label="Delete" className="text-red-600 hover:text-red-700">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -336,7 +371,7 @@ export default function ClientListPage({ segment = 'project' }) {
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center gap-2">
+                                  {canOpenProjects && <div className="flex items-center gap-2">
                                     <Link
                                       to={`/admin/projects/new?client_id=${c.id}`}
                                       className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-800 transition-colors"
@@ -344,7 +379,7 @@ export default function ClientListPage({ segment = 'project' }) {
                                       <Plus className="h-3.5 w-3.5" />
                                       Start New Project
                                     </Link>
-                                  </div>
+                                  </div>}
                                 </div>
 
                                 {/* Financial Summary Cards for Client */}
@@ -407,12 +442,16 @@ export default function ClientListPage({ segment = 'project' }) {
                                             <tr key={p.id} className="hover:bg-canvas transition-colors">
                                               {/* Project Name & Code */}
                                               <td className="px-3.5 py-3 font-medium text-ink">
-                                                <Link
-                                                  to={`/admin/projects/${p.id}`}
-                                                  className="font-semibold text-brand-700 hover:underline flex items-center gap-1"
-                                                >
-                                                  {p.name}
-                                                </Link>
+                                                {canOpenProjects ? (
+                                                  <Link
+                                                    to={`/admin/projects/${p.id}`}
+                                                    className="font-semibold text-brand-700 hover:underline flex items-center gap-1"
+                                                  >
+                                                    {p.name}
+                                                  </Link>
+                                                ) : (
+                                                  <span className="font-semibold text-ink">{p.name}</span>
+                                                )}
                                                 <span className="font-mono text-[10px] text-ink-muted">
                                                   {p.code}
                                                 </span>
@@ -486,13 +525,13 @@ export default function ClientListPage({ segment = 'project' }) {
 
                                               {/* Action */}
                                               <td className="px-3 py-3 text-right">
-                                                <Link
+                                                {canOpenProjects && <Link
                                                   to={`/admin/projects/${p.id}`}
                                                   className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 transition-colors"
                                                 >
                                                   View
                                                   <ExternalLink className="h-3 w-3" />
-                                                </Link>
+                                                </Link>}
                                               </td>
                                             </tr>
                                           );
