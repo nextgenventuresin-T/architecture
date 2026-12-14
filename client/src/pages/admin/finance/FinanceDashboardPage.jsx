@@ -38,7 +38,6 @@ import DueBadge from '../../../components/finance/DueBadge';
 import { CostSplitLine } from '../../../components/tasks/CostSplitRows';
 import FinanceFilterBar from '../../../components/finance/FinanceFilterBar';
 import FinanceDocumentsPanel from '../../../components/finance/FinanceDocumentsPanel';
-import ClientListPage from '../clients/ClientListPage';
 import CompanyProfilesPanel from '../../../components/finance/CompanyProfilesPanel';
 import BillsPanel from '../../../components/finance/BillsPanel';
 import EmployeePayrollPanel from '../../../components/finance/EmployeePayrollPanel';
@@ -345,8 +344,6 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
     { id: 'company', label: '12. Company Details' },
     { id: 'trading-receivables', label: '13. Trading Client Receivables' },
     { id: 'forecast', label: '14. Collections Forecast (5 days)' },
-    { id: 'clients', label: '15. Clients' },
-    { id: 'trading-clients', label: '16. Trading Clients' },
   ];
 
   return (
@@ -384,7 +381,7 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
         ))}
       </div>
 
-      {!['company', 'employee-payroll', 'labour-payroll', 'clients', 'trading-clients'].includes(activeTab) && (
+      {!['company', 'employee-payroll', 'labour-payroll'].includes(activeTab) && (
         <FinanceFilterBar options={filterOptions} value={scope} onChange={setScope} search={searchTerm} onSearch={setSearchTerm} />
       )}
 
@@ -1201,8 +1198,6 @@ export default function FinanceDashboardPage({ initialTab = 'project-costs' }) {
       {activeTab === 'labour-payroll' && <LabourPayrollPanel />}
       {activeTab === 'trading-receivables' && <ReceivablesPanel scope={scope} search={searchTerm} />}
       {activeTab === 'forecast' && <CollectionsForecastPanel scope={scope} search={searchTerm} />}
-      {activeTab === 'clients' && <ClientListPage key="clients" segment="project" embedded />}
-      {activeTab === 'trading-clients' && <ClientListPage key="trading" segment="trading" embedded />}
 
       {/* =========================================================================
           TAB 5: VENDOR PAYABLES
