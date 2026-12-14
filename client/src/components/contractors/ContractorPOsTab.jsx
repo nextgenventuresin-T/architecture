@@ -680,7 +680,7 @@ export default function ContractorPOsTab({ contractor, pos = [], poSummary = {},
       {/* Modal 4: Certify Milestone Dialog */}
       {certifyingMilestone && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-line">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border-2 border-brand-600 ring-4 ring-brand-200/60">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />

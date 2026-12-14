@@ -230,10 +230,10 @@ export default function ClientModal({ client, isOpen, onClose, onSaved, defaultT
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="flex w-full max-w-3xl flex-col max-h-[92vh] rounded-2xl bg-white shadow-2xl border border-line overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+      <div className="flex w-full max-w-3xl flex-col max-h-[92vh] rounded-2xl bg-white shadow-2xl border-2 border-brand-600 ring-4 ring-brand-200/60 overflow-hidden">
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-line bg-canvas px-6 py-4">
+        <div className="flex items-center justify-between border-b-2 border-brand-200 bg-brand-50 px-6 py-4">
           <div>
             <h2 className="text-lg font-bold text-ink flex items-center gap-2">
               <Building2 className="h-5 w-5 text-brand-700" />

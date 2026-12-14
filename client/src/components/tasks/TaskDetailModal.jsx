@@ -219,10 +219,10 @@ export default function TaskDetailModal({ taskId, onClose: closeModal, onUpdated
     : null);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 sm:p-6">
-      <div className="relative flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 sm:p-6">
+      <div className="relative flex max-h-[92vh] w-full max-w-5xl flex-col rounded-2xl bg-white border-2 border-brand-600 ring-4 ring-brand-200/60 shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+        <div className="flex items-center justify-between border-b-2 border-brand-200 bg-brand-50 px-6 py-4">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
               <Layers className="h-5 w-5" />

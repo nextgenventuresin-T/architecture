@@ -14,7 +14,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
       <div
         onClick={onClose}
         aria-hidden="true"
-        className={`fixed inset-0 z-30 bg-ink/30 transition-opacity duration-200 lg:hidden ${
+        className={`fixed inset-0 z-30 bg-slate-950/40 transition-opacity duration-200 lg:hidden ${
           isOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       />

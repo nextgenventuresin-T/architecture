@@ -61,9 +61,9 @@ export default function ToolModal({ tool, isOpen, onClose, onSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-md rounded-2xl bg-white border-2 border-brand-600 ring-4 ring-brand-200/60 shadow-xl">
+        <div className="flex items-center justify-between border-b-2 border-brand-200 bg-brand-50 px-6 py-4">
           <h2 className="text-lg font-bold text-ink">{isEdit ? 'Edit Machine / Tool' : 'Add Machine / Tool'}</h2>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-ink-subtle hover:bg-canvas">
             <X className="h-5 w-5" />

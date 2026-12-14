@@ -593,7 +593,7 @@ export default function ContractorContractsPage() {
       {/* Modal 2: Rejection Dialog */}
       {selectedPoForReject && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-line">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border-2 border-brand-600 ring-4 ring-brand-200/60">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
                 <XCircle className="h-5 w-5 text-rose-600" />
@@ -671,7 +671,7 @@ export default function ContractorContractsPage() {
       {/* Modal 4: Lifecycle Timeline Modal */}
       {selectedPoForTimeline && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-2xl max-h-[90vh] rounded-2xl bg-white p-6 shadow-2xl border border-line flex flex-col">
+          <div className="w-full max-w-2xl max-h-[90vh] rounded-2xl bg-white p-6 shadow-2xl border-2 border-brand-600 ring-4 ring-brand-200/60 flex flex-col">
             <div className="flex items-center justify-between border-b border-line pb-3">
               <div>
                 <h3 className="text-base font-bold text-ink flex items-center gap-2">

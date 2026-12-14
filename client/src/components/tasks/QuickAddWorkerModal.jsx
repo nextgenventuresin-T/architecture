@@ -80,8 +80,8 @@ export default function QuickAddWorkerModal({ isOpen, onClose, onCreated, defaul
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+      <div className="relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-white border-2 border-brand-600 ring-4 ring-brand-200/60 shadow-2xl">
+        <div className="flex items-center justify-between border-b-2 border-brand-200 bg-brand-50 px-6 py-4">
           <div className="flex items-center gap-2.5">
             <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${workerType === 'company_labour' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'}`}>
               <HardHat className="h-5 w-5" />

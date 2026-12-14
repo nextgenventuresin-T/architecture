@@ -24,23 +24,23 @@ export default function Modal({ isOpen, onClose, title, description, children, f
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-slate-950/65 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative w-full max-w-lg rounded-t-2xl border border-line bg-card shadow-card sm:rounded-2xl ${SIZES[size] ?? SIZES.md}`}
+        className={`relative w-full max-w-lg overflow-hidden rounded-t-2xl border-2 border-brand-600 bg-card shadow-2xl ring-4 ring-brand-200/60 sm:rounded-2xl ${SIZES[size] ?? SIZES.md}`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <div className="flex items-start justify-between gap-4 bg-brand-600 px-5 py-4 text-white">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
-            {description && <p className="mt-0.5 text-sm text-ink-muted">{description}</p>}
+            <h2 className="font-display text-lg font-semibold text-white">{title}</h2>
+            {description && <p className="mt-0.5 text-sm text-white/85">{description}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-canvas hover:text-ink"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white hover:text-brand-700"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -48,7 +48,7 @@ export default function Modal({ isOpen, onClose, title, description, children, f
 
         <div className="max-h-[65vh] overflow-y-auto px-5 py-4">{children}</div>
 
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t-2 border-brand-100 bg-brand-50 px-5 py-4">{footer}</div>}
       </div>
     </div>
   );

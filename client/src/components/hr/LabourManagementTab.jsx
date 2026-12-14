@@ -55,9 +55,9 @@ function LabourProfileModal({ worker, isOpen, onClose, onEdit }) {
   if (!isOpen || !worker) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-line bg-white shadow-xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-line bg-canvas px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-2xl border-2 border-brand-600 ring-4 ring-brand-200/60 bg-white shadow-xl overflow-hidden">
+        <div className="flex items-center justify-between border-b-2 border-brand-200 bg-brand-50 px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 text-white font-bold shadow-xs">
               <HardHat className="h-5 w-5" />

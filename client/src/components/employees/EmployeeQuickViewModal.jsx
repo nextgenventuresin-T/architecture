@@ -46,9 +46,9 @@ export default function EmployeeQuickViewModal({ employee, isOpen, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="flex w-full max-w-2xl flex-col max-h-[92vh] rounded-2xl bg-white shadow-2xl border border-line overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="flex w-full max-w-2xl flex-col max-h-[92vh] rounded-2xl bg-white shadow-2xl border-2 border-brand-600 ring-4 ring-brand-200/60 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header Bar */}
-        <div className="flex items-center justify-between border-b border-line bg-canvas px-6 py-4">
+        <div className="flex items-center justify-between border-b-2 border-brand-200 bg-brand-50 px-6 py-4">
           <div className="flex items-center gap-3">
             {employee.avatarUrl ? (
               <img

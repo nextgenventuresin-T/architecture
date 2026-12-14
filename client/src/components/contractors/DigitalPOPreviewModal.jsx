@@ -38,9 +38,9 @@ export default function DigitalPOPreviewModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="flex w-full max-w-4xl flex-col max-h-[94vh] rounded-2xl bg-white shadow-2xl border border-line overflow-hidden">
+      <div className="flex w-full max-w-4xl flex-col max-h-[94vh] rounded-2xl bg-white shadow-2xl border-2 border-brand-600 ring-4 ring-brand-200/60 overflow-hidden">
         {/* Modal Controls Bar (Hidden in print) */}
-        <div className="print:hidden flex items-center justify-between border-b border-line bg-canvas px-6 py-3.5">
+        <div className="print:hidden flex items-center justify-between border-b-2 border-brand-200 bg-brand-50 px-6 py-3.5">
           <div className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-brand-700" />
             <span className="font-bold text-ink text-sm">

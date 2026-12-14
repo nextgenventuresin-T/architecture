@@ -145,9 +145,9 @@ export default function VerifiedReceiptDialog({ request, onClose, onSaved, onErr
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white border-2 border-brand-600 ring-4 ring-brand-200/60 shadow-xl">
+        <div className="flex items-center justify-between border-b-2 border-brand-200 bg-brand-50 px-5 py-4">
           <div>
             <h2 className="text-lg font-semibold text-ink">Receive into warehouse</h2>
             <p className="text-xs text-ink-subtle">{request.requestNumber} · {request.material?.name}</p>

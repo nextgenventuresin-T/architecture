@@ -154,9 +154,9 @@ export default function AssignWorkerModal({ taskId, task, isOpen, onClose, onAss
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-2xl">
+      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl bg-white border-2 border-brand-600 ring-4 ring-brand-200/60 shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+        <div className="flex items-center justify-between border-b-2 border-brand-200 bg-brand-50 px-6 py-4">
           <div>
             <h3 className="text-base font-bold text-ink">Assign Labour / Worker to Task</h3>
             <p className="text-xs text-ink-muted">
